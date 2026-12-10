@@ -2,7 +2,15 @@
 
 import LaserFlow from '@/src/components/reactbits/LaserFlow';
 import { useDesktop } from '@/src/hooks/use-desktop';
-import { type ReactNode, useRef } from 'react';
+import { type CSSProperties, type ReactNode, useRef } from 'react';
+
+/** The canvas is a rectangle; fade all four edges so the light never shows a hard border. */
+const EDGE_FADE: CSSProperties = {
+  maskImage:
+    'linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 140px), transparent), linear-gradient(to right, transparent, #000 9%, #000 91%, transparent)',
+  maskComposite: 'intersect',
+  WebkitMaskComposite: 'source-in',
+};
 
 /**
  * The editor screenshot with a teal beam (React Bits LaserFlow) landing in the middle of its top edge; the light
@@ -15,17 +23,21 @@ export function HeroBeam({ children }: { children: ReactNode }) {
   return (
     <div className="relative">
       {desktop && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-[-8%] -top-[76px] bottom-[-140px]">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-[-8%] -top-[76px] bottom-[-140px]"
+          style={EDGE_FADE}
+        >
           <LaserFlow
             surfaceRef={surface}
             beamPosition={0.5}
             color="#2dd4bf"
-            intensity={1.6}
-            flare={1.4}
+            intensity={0.75}
+            flare={1}
             spread={2.2}
-            spill={1.3}
-            fog={0.15}
-            dust={1.2}
+            spill={1.2}
+            fog={0.05}
+            dust={1}
             dpr={1.5}
             revealImage="/images/silicon/timing.png"
             revealRadius={200}

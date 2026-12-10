@@ -6,10 +6,14 @@ import { FlipOrb } from './flip-orb';
 
 /** Counts from $FLIP_WORK (designs.json, dataset/mlx/stats.json) after the data build of 2026-12-11. */
 const stats = [
-  { value: '239', label: 'designs, each proven in simulation and formal before use' },
-  { value: '2,777', label: 'training examples, built from the extension’s own prompts' },
-  { value: '17', label: 'task kinds, from /timing and /assert to inline edits' },
-  { value: '3', label: 'design families never seen in training, kept for the test' },
+  { tag: 'Designs', value: '239', label: 'each proven in simulation and formal before use' },
+  { tag: 'Examples', value: '2,777', label: 'built from the extension’s own prompts' },
+  { tag: 'Task kinds', value: '17', label: 'from /timing and /assert to inline edits' },
+  {
+    tag: 'Held out',
+    value: '3',
+    label: 'design families never seen in training, kept for the test',
+  },
 ];
 
 export function Model() {
@@ -53,7 +57,9 @@ export function Model() {
                   ['Answers from', 'your reports'],
                 ].map(([k, v]) => (
                   <div key={k}>
-                    <dt className="font-ibm-plex-mono text-tagline-4 tracking-[1.2px] text-white/40">{k}</dt>
+                    <dt className="font-ibm-plex-mono text-tagline-4 tracking-[1.2px] text-white/40">
+                      {k}
+                    </dt>
                     <dd className="font-manrope text-tagline-1 font-medium text-white/85">{v}</dd>
                   </div>
                 ))}
@@ -63,11 +69,17 @@ export function Model() {
 
           {stats.map((s, i) => (
             <RevealAnimation key={s.value} delay={0.15 + i * 0.08}>
-              <article className="bg-background-5 flex flex-col justify-between gap-6 rounded-xl border border-white/8 p-6 md:col-span-6 md:p-8 lg:col-span-3">
-                <p className="font-manrope text-manrope-heading-3 font-medium text-white/92 tabular-nums">
-                  <NumberTicker value={Number(s.value.replace(/,/g, ''))} />
+              <article className="bg-background-5 flex flex-col justify-between gap-10 rounded-xl border border-white/8 p-6 md:col-span-6 md:p-8 lg:col-span-3">
+                <p className="font-ibm-plex-mono text-tagline-4 flex items-center gap-2 tracking-[1.2px] text-white/40 uppercase">
+                  <span className="bg-accent/70 size-1.5 rounded-full" aria-hidden />
+                  {s.tag}
                 </p>
-                <p className="text-tagline-2 text-white/55">{s.label}</p>
+                <div className="space-y-2">
+                  <p className="font-manrope text-manrope-heading-3 font-medium text-white/92 tabular-nums">
+                    <NumberTicker value={Number(s.value.replace(/,/g, ''))} />
+                  </p>
+                  <p className="text-tagline-2 max-w-[17rem] text-white/55">{s.label}</p>
+                </div>
               </article>
             </RevealAnimation>
           ))}
