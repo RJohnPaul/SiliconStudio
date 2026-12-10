@@ -14,13 +14,18 @@ export const metadata: Metadata = {
   title,
   description,
   icons: { icon: '/images/silicon/icon.png' },
-  openGraph: { type: 'website', title, description, images: [{ url: '/images/silicon/editor.png', width: 1600, height: 1000 }] },
+  openGraph: {
+    type: 'website',
+    title,
+    description,
+    images: [{ url: '/images/silicon/editor.png', width: 1600, height: 1000 }],
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${fontVariables} antialiased`}>
+      <body className={`${fontVariables} overflow-x-clip antialiased`}>
         <Suspense>
           <SmoothScrollProvider>
             <SiteNav />

@@ -1,9 +1,11 @@
 'use client';
 
 import { TactileLink } from './ui/tactile-button';
+import { GithubLogoIcon } from '@phosphor-icons/react';
 import { useLenis } from 'lenis/react';
 import Image from 'next/image';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { cn } from '@/src/utils/cn';
 
 const links = [
   { href: '#flow', label: 'Flow' },
@@ -13,9 +15,13 @@ const links = [
   { href: '#faq', label: 'FAQ' },
 ];
 
-/** A plain fixed top bar: logo left, links centre, download right. */
+const REPO = 'https://github.com/RJohnPaul/SiliconStudio';
+
+/** A floating glass pill: logo left, links centre with the current section marked, GitHub and download right. */
 const SiteNav = () => {
   const lenis = useLenis();
+  const [scrolled, setScrolled] = useState(false);
+  const [current, setCurrent] = useState('');
 
   // In-page links scroll with Lenis; the click may land on a child of the anchor.
   useEffect(() => {
@@ -25,26 +31,65 @@ const SiteNav = () => {
         return;
       }
       e.preventDefault();
-      lenis.scrollTo(id === '#top' ? 0 : id, { offset: -72 });
+      lenis.scrollTo(id === '#top' ? 0 : id, { offset: -88 });
     };
     document.addEventListener('click', onClick);
     return () => document.removeEventListener('click', onClick);
   }, [lenis]);
 
+  // Solid after the first scroll; the section crossing the upper third of the screen is the current one.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setCurrent(`#${e.target.id}`)),
+      { rootMargin: '-30% 0px -65% 0px' }
+    );
+    document.querySelectorAll('section[id]').forEach((s) => io.observe(s));
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      io.disconnect();
+    };
+  }, []);
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 border-b border-white/8 bg-[#07080b]/85 backdrop-blur-xl">
-      <nav aria-label="Main" className="main-container flex h-16 items-center justify-between gap-6">
+    <header className="fixed inset-x-0 top-0 z-50 px-3 pt-3 md:pt-4">
+      <nav
+        aria-label="Main"
+        className={cn(
+          'mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 rounded-full border py-2 pr-2 pl-3 backdrop-blur-xl backdrop-saturate-150 transition-[background-color,border-color,box-shadow] duration-500',
+          scrolled
+            ? 'border-white/10 bg-[#0a0b0f]/80 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.8),inset_0_1px_0_rgb(255_255_255/0.06)]'
+            : 'border-white/6 bg-white/[0.03] shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]'
+        )}
+      >
         <a href="#top" className="flex items-center gap-2.5">
-          <Image src="/images/silicon/icon.png" alt="" width={32} height={32} className="size-8 rounded-full" priority />
-          <span className="font-manrope text-tagline-2 font-semibold whitespace-nowrap text-white">Silicon Studio</span>
+          <Image
+            src="/images/silicon/icon.png"
+            alt=""
+            width={32}
+            height={32}
+            className="size-8 rounded-full"
+            priority
+          />
+          <span className="font-manrope text-tagline-2 font-semibold whitespace-nowrap text-white">
+            Silicon Studio
+          </span>
         </a>
 
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-0.5 rounded-full bg-white/[0.03] p-1 ring-1 ring-white/6 md:flex">
           {links.map((link) => (
             <li key={link.href}>
               <a
                 href={link.href}
-                className="font-manrope text-tagline-3 block rounded-full px-3 py-1.5 font-medium text-white/60 transition-colors hover:text-white"
+                aria-current={current === link.href ? 'location' : undefined}
+                className={cn(
+                  'font-manrope text-tagline-3 block rounded-full px-3.5 py-1.5 font-medium transition-colors duration-300',
+                  current === link.href
+                    ? 'bg-white/10 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]'
+                    : 'text-white/55 hover:text-white'
+                )}
               >
                 {link.label}
               </a>
@@ -52,9 +97,20 @@ const SiteNav = () => {
           ))}
         </ul>
 
-        <TactileLink href="#get" size="sm" className="[--t-depth:3px] -mt-[3px]">
-          Download
-        </TactileLink>
+        <div className="flex items-center gap-1.5">
+          <a
+            href={REPO}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Silicon Studio on GitHub"
+            className="hidden size-9 items-center justify-center rounded-full text-white/60 transition-colors hover:bg-white/8 hover:text-white sm:flex"
+          >
+            <GithubLogoIcon size={18} weight="fill" aria-hidden />
+          </a>
+          <TactileLink href="#get" size="sm" className="-mt-[3px] [--t-depth:3px]">
+            Download
+          </TactileLink>
+        </div>
       </nav>
     </header>
   );
