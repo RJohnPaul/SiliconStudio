@@ -1,7 +1,7 @@
 {
   "name": "silicon-studio",
   "displayName": "Silicon Studio",
-  "description": "Digital design flow: Verilog editing, linting, simulation, waveforms and Yosys + ABC synthesis to a gate-level netlist.",
+  "description": "Digital chip design flow: Verilog editing, lint, simulation, Yosys + ABC synthesis, OpenROAD place and route, signoff (OpenSTA, OpenRCX, PDNSim), KLayout/Magic/Netgen verification and GDSII/OASIS export, driven from a GUI cockpit.",
   "version": "0.1.0",
   "publisher": "vscode",
   "license": "MIT",
@@ -16,7 +16,9 @@
   "activationEvents": [
     "workspaceContains:**/silicon.json",
     "onLanguage:verilog",
-    "onLanguage:systemverilog"
+    "onLanguage:systemverilog",
+    "onStartupFinished",
+    "onWebviewPanel:siliconStudio.home"
   ],
   "capabilities": {
     "virtualWorkspaces": false,
@@ -100,6 +102,15 @@
         "url": "./schemas/silicon.schema.json"
       }
     ],
+    "icons": {
+      "silicon-flip": {
+        "description": "Flip, the Silicon Studio on-device assistant",
+        "default": {
+          "fontPath": "./media/flip-icons.woff",
+          "fontCharacter": "\\E900"
+        }
+      }
+    },
     "configuration": {
       "title": "Silicon Studio",
       "properties": {
@@ -164,6 +175,59 @@
           "default": "",
           "description": "Python interpreter with the klayout module (pip install klayout), used to merge the routed DEF with cell GDS into GDSII. Empty = detect."
         },
+        "siliconStudio.tools.klayoutPath": {
+          "type": "string",
+          "default": "klayout",
+          "description": "Path to the KLayout executable (batch mode, with Ruby) that runs the platform DRC/LVS decks."
+        },
+        "siliconStudio.tools.magicPath": {
+          "type": "string",
+          "default": "magic",
+          "description": "Path to Magic (alternative DRC and layout extraction for sky130)."
+        },
+        "siliconStudio.tools.netgenPath": {
+          "type": "string",
+          "default": "netgen",
+          "description": "Path to Netgen (LVS against the extracted Magic netlist)."
+        },
+        "siliconStudio.tools.makePath": {
+          "type": "string",
+          "default": "gmake",
+          "description": "GNU make 4.x used to run OpenROAD-flow-scripts locally (brew install make)."
+        },
+        "siliconStudio.tools.dockerPath": {
+          "type": "string",
+          "default": "docker",
+          "description": "Docker CLI used to run OpenROAD-flow-scripts in the official container."
+        },
+        "siliconStudio.pdk.root": {
+          "type": "string",
+          "default": "",
+          "description": "PDK root with open_pdks/volare PDKs (e.g. ~/.silicon-studio/pdks containing sky130A). Used by the Magic + Netgen verification path. Empty = $PDK_ROOT, then ~/.silicon-studio/pdks, then ~/.volare."
+        },
+        "siliconStudio.orfs.flowDir": {
+          "type": "string",
+          "default": "",
+          "description": "The flow/ directory of an OpenROAD-flow-scripts checkout (physical.engine \"orfs\", local mode). Empty = ~/.silicon-studio/tools/OpenROAD-flow-scripts/flow when present."
+        },
+        "siliconStudio.orfs.mode": {
+          "type": "string",
+          "enum": [
+            "local",
+            "docker"
+          ],
+          "enumDescriptions": [
+            "Run ORFS from the checkout in siliconStudio.orfs.flowDir with the native yosys/openroad.",
+            "Run ORFS inside the official openroad/orfs Docker image."
+          ],
+          "default": "local",
+          "description": "How OpenROAD-flow-scripts runs when physical.engine is \"orfs\"."
+        },
+        "siliconStudio.orfs.dockerImage": {
+          "type": "string",
+          "default": "openroad/orfs:latest",
+          "description": "Docker image for siliconStudio.orfs.mode \"docker\"."
+        },
         "siliconStudio.physical.threads": {
           "type": "number",
           "default": 0,
@@ -175,6 +239,50 @@
           "default": 3600,
           "minimum": 30,
           "description": "Maximum run time of one place-and-route stage."
+        },
+        "siliconStudio.cockpit.openOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the Silicon Studio cockpit (the GUI for the whole flow) when a project is opened."
+        },
+        "siliconStudio.ai.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Flip, the on-device AI assistant. Flip talks to a local Ollama server; nothing leaves this computer."
+        },
+        "siliconStudio.ai.endpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "URL of the Ollama server Flip uses."
+        },
+        "siliconStudio.ai.model": {
+          "type": "string",
+          "default": "",
+          "description": "Ollama model Flip uses. Empty = pick automatically (silicon-flip, Flip's own model, when installed; then qwen3:4b-instruct; otherwise another installed chat model)."
+        },
+        "siliconStudio.ai.temperature": {
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Sampling temperature for Flip (lower = more deterministic)."
+        },
+        "siliconStudio.ai.contextWindow": {
+          "type": "number",
+          "default": 8192,
+          "minimum": 2048,
+          "maximum": 131072,
+          "description": "Context window (num_ctx) Flip requests from Ollama."
+        },
+        "siliconStudio.home.openOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Silicon Studio Home page in windows without a project."
+        },
+        "siliconStudio.language.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Simulate, Synthesize, Schematic and Ask Flip actions above Verilog modules."
         }
       }
     },
@@ -184,6 +292,12 @@
         "title": "New Project…",
         "category": "Silicon Studio",
         "icon": "$(new-folder)"
+      },
+      {
+        "command": "siliconStudio.openCockpit",
+        "title": "Open Cockpit",
+        "category": "Silicon Studio",
+        "icon": "$(dashboard)"
       },
       {
         "command": "siliconStudio.lint",
@@ -211,7 +325,7 @@
       },
       {
         "command": "siliconStudio.runFlow",
-        "title": "Run Flow (Lint → Simulate → Synthesize → Equivalence)",
+        "title": "Run Full Flow (Lint → Simulate → Synthesize → Equivalence → Place & Route)",
         "category": "Silicon Studio",
         "icon": "$(run-all)"
       },
@@ -360,20 +474,32 @@
         "icon": "$(file-binary)"
       },
       {
+        "command": "siliconStudio.verify",
+        "title": "Run Physical Verification (DRC + LVS)",
+        "category": "Silicon Studio",
+        "icon": "$(shield)"
+      },
+      {
         "command": "siliconStudio.shell.dc",
-        "title": "Open DC Shell",
+        "title": "Open DC Shell (GUI)",
         "category": "Silicon Studio",
         "icon": "$(terminal)"
       },
       {
         "command": "siliconStudio.shell.icc2",
-        "title": "Open ICC2 Shell",
+        "title": "Open ICC2 Shell (GUI)",
         "category": "Silicon Studio",
         "icon": "$(terminal)"
       },
       {
         "command": "siliconStudio.shell.pt",
-        "title": "Open PrimeTime Shell",
+        "title": "Open PrimeTime Shell (GUI)",
+        "category": "Silicon Studio",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "siliconStudio.shell.terminal",
+        "title": "Open Shell in Terminal…",
         "category": "Silicon Studio",
         "icon": "$(terminal)"
       },
@@ -384,10 +510,88 @@
         "icon": "$(play)"
       },
       {
+        "command": "siliconStudio.setupTools",
+        "title": "Set Up Tools (Install the EDA Tool Chain)…",
+        "category": "Silicon Studio",
+        "icon": "$(tools)"
+      },
+      {
         "command": "siliconStudio.setupKlayout",
         "title": "Set Up GDSII Export (KLayout)",
         "category": "Silicon Studio",
         "icon": "$(cloud-download)"
+      },
+      {
+        "command": "siliconStudio.home",
+        "title": "Home",
+        "category": "Silicon Studio",
+        "icon": "$(home)"
+      },
+      {
+        "command": "siliconStudio.ai.focus",
+        "title": "Ask Flip",
+        "category": "Silicon Studio",
+        "icon": "$(silicon-flip)"
+      },
+      {
+        "command": "siliconStudio.ai.newChat",
+        "title": "New Chat with Flip",
+        "category": "Silicon Studio",
+        "icon": "$(add)"
+      },
+      {
+        "command": "siliconStudio.ai.editSelection",
+        "title": "Edit with Flip…",
+        "category": "Silicon Studio",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "siliconStudio.ai.explainSelection",
+        "title": "Explain with Flip",
+        "category": "Silicon Studio",
+        "icon": "$(lightbulb-sparkle)"
+      },
+      {
+        "command": "siliconStudio.ai.selectModel",
+        "title": "Choose Flip's Model…",
+        "category": "Silicon Studio",
+        "icon": "$(chip)"
+      },
+      {
+        "command": "siliconStudio.ai.installModel",
+        "title": "Install Flip's Model (silicon-flip)",
+        "category": "Silicon Studio",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "siliconStudio.ai.ask",
+        "title": "Ask Flip About This",
+        "category": "Silicon Studio"
+      },
+      {
+        "command": "siliconStudio.formal",
+        "title": "Run Formal Verification (Yosys SAT)",
+        "category": "Silicon Studio",
+        "icon": "$(verified)"
+      },
+      {
+        "command": "siliconStudio.timing.open",
+        "title": "Open Timing Explorer",
+        "category": "Silicon Studio",
+        "icon": "$(pulse)"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "siliconStudio.ai.focus",
+        "key": "ctrl+l",
+        "mac": "cmd+l"
+      },
+      {
+        "command": "siliconStudio.ai.editSelection",
+        "key": "ctrl+i",
+        "mac": "cmd+i",
+        "when": "editorTextFocus && !editorReadonly"
       }
     ],
     "viewsContainers": {
@@ -396,6 +600,13 @@
           "id": "siliconStudio",
           "title": "Silicon Studio",
           "icon": "resources/chip.svg"
+        }
+      ],
+      "secondarySidebar": [
+        {
+          "id": "siliconStudioFlip",
+          "title": "Flip",
+          "icon": "resources/flip-icon.svg"
         }
       ]
     },
@@ -413,12 +624,21 @@
           "id": "siliconStudio.runs",
           "name": "Run History"
         }
+      ],
+      "siliconStudioFlip": [
+        {
+          "type": "webview",
+          "id": "siliconStudio.flip",
+          "name": "Flip",
+          "icon": "resources/flip-icon.svg",
+          "contextualTitle": "Flip · local AI"
+        }
       ]
     },
     "viewsWelcome": [
       {
         "view": "siliconStudio.flow",
-        "contents": "No Silicon Studio project (silicon.json) in this workspace.\n[New Project](command:siliconStudio.newProject)\n[Open Folder](command:workbench.action.files.openFolder)",
+        "contents": "No Silicon Studio project (silicon.json) in this workspace.\n[New Project](command:siliconStudio.newProject)\n[Open Folder](command:workbench.action.files.openFolder)\n[Open Cockpit](command:siliconStudio.openCockpit)\n[Set Up Tools](command:siliconStudio.setupTools)\nNew projects start from the Johnson counter or the PWM generator example.",
         "when": "!siliconStudio.hasProject"
       },
       {
@@ -434,6 +654,11 @@
     ],
     "menus": {
       "view/title": [
+        {
+          "command": "siliconStudio.openCockpit",
+          "when": "view == siliconStudio.flow && siliconStudio.hasProject",
+          "group": "navigation@0"
+        },
         {
           "command": "siliconStudio.runFlow",
           "when": "view == siliconStudio.flow && siliconStudio.hasProject",
@@ -493,6 +718,36 @@
           "command": "siliconStudio.shell.pt",
           "when": "view == siliconStudio.flow",
           "group": "shells@3"
+        },
+        {
+          "command": "siliconStudio.verify",
+          "when": "view == siliconStudio.flow && siliconStudio.hasProject",
+          "group": "more@3"
+        },
+        {
+          "command": "siliconStudio.shell.terminal",
+          "when": "view == siliconStudio.flow",
+          "group": "shells@4"
+        },
+        {
+          "command": "siliconStudio.setupTools",
+          "when": "view == siliconStudio.flow",
+          "group": "more@0"
+        },
+        {
+          "command": "siliconStudio.ai.newChat",
+          "when": "view == siliconStudio.flip",
+          "group": "navigation@1"
+        },
+        {
+          "command": "siliconStudio.ai.selectModel",
+          "when": "view == siliconStudio.flip",
+          "group": "navigation@2"
+        },
+        {
+          "command": "siliconStudio.home",
+          "when": "view == siliconStudio.flow",
+          "group": "more@4"
         }
       ],
       "view/item/context": [
@@ -519,6 +774,11 @@
         {
           "command": "siliconStudio.equivalence",
           "when": "view == siliconStudio.flow && viewItem =~ /^step\\.equiv/",
+          "group": "inline@1"
+        },
+        {
+          "command": "siliconStudio.formal",
+          "when": "view == siliconStudio.flow && viewItem =~ /^step\\.formal/",
           "group": "inline@1"
         },
         {
@@ -620,9 +880,24 @@
           "command": "siliconStudio.pnr.revealGds",
           "when": "view == siliconStudio.runs && viewItem == run.pnr",
           "group": "3_files@2"
+        },
+        {
+          "command": "siliconStudio.verify",
+          "when": "view == siliconStudio.flow && viewItem =~ /^step\\.verify/",
+          "group": "inline@1"
+        },
+        {
+          "command": "siliconStudio.openRunLog",
+          "when": "view == siliconStudio.runs && viewItem == run.verify",
+          "group": "1_open@2"
         }
       ],
       "editor/title": [
+        {
+          "command": "siliconStudio.openCockpit",
+          "when": "(resourceLangId == verilog || resourceLangId == systemverilog) && siliconStudio.hasProject",
+          "group": "navigation@0"
+        },
         {
           "command": "siliconStudio.simulate",
           "when": "(resourceLangId == verilog || resourceLangId == systemverilog) && siliconStudio.hasProject",
@@ -679,6 +954,34 @@
         {
           "command": "siliconStudio.shell.runScript",
           "when": "resourceLangId == tcl"
+        },
+        {
+          "command": "siliconStudio.verify",
+          "when": "siliconStudio.hasProject"
+        },
+        {
+          "command": "siliconStudio.ai.ask",
+          "when": "false"
+        },
+        {
+          "command": "siliconStudio.formal",
+          "when": "siliconStudio.hasProject"
+        },
+        {
+          "command": "siliconStudio.timing.open",
+          "when": "siliconStudio.hasProject"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "siliconStudio.ai.explainSelection",
+          "when": "editorHasSelection",
+          "group": "flip@1"
+        },
+        {
+          "command": "siliconStudio.ai.editSelection",
+          "when": "editorTextFocus && !editorReadonly",
+          "group": "flip@2"
         }
       ]
     },
@@ -686,7 +989,7 @@
       {
         "id": "siliconStudio.gettingStarted",
         "title": "Get Started with Silicon Studio",
-        "description": "Go from Verilog to a synthesized gate-level netlist with Yosys.",
+        "description": "Go from Verilog to a placed-and-routed GDSII layout with Yosys, OpenROAD and KLayout.",
         "steps": [
           {
             "id": "newProject",
@@ -697,6 +1000,17 @@
             },
             "completionEvents": [
               "onCommand:siliconStudio.newProject"
+            ]
+          },
+          {
+            "id": "cockpit",
+            "title": "Drive everything from the cockpit",
+            "description": "The cockpit is one window with tabs for simulation, synthesis, the DC/ICC2/PrimeTime shells, place and route, signoff and export — buttons and forms instead of terminal commands.\n[Open Cockpit](command:siliconStudio.openCockpit)",
+            "media": {
+              "markdown": "walkthroughs/cockpit.md"
+            },
+            "completionEvents": [
+              "onCommand:siliconStudio.openCockpit"
             ]
           },
           {

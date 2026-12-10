@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4c1d95"/><stop offset="0.55" stop-color="#7c3aed"/><stop offset="1" stop-color="#db2777"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient>
+    <radialGradient id="shine" cx="0.3" cy="0.2" r="0.9"><stop offset="0" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#shine)"/>
+  <g fill="#c4b5fd">
+    <rect x="352" y="236" width="34" height="80" rx="8"/><rect x="432" y="236" width="34" height="80" rx="8"/><rect x="512" y="236" width="34" height="80" rx="8"/><rect x="592" y="236" width="34" height="80" rx="8"/>
+    <rect x="352" y="708" width="34" height="80" rx="8"/><rect x="432" y="708" width="34" height="80" rx="8"/><rect x="512" y="708" width="34" height="80" rx="8"/><rect x="592" y="708" width="34" height="80" rx="8"/>
+    <rect x="236" y="352" width="80" height="34" rx="8"/><rect x="236" y="432" width="80" height="34" rx="8"/><rect x="236" y="512" width="80" height="34" rx="8"/><rect x="236" y="592" width="80" height="34" rx="8"/>
+    <rect x="708" y="352" width="80" height="34" rx="8"/><rect x="708" y="432" width="80" height="34" rx="8"/><rect x="708" y="512" width="80" height="34" rx="8"/><rect x="708" y="592" width="80" height="34" rx="8"/>
+  </g>
+  <rect x="300" y="300" width="424" height="424" rx="52" fill="#1e1036"/>
+  <rect x="300" y="300" width="424" height="424" rx="52" fill="none" stroke="#5eead4" stroke-width="16"/>
+  <path filter="url(#glow)" fill="url(#gold)" stroke="#fff3c4" stroke-width="6" stroke-linejoin="round"
+    d="M512 352 L556 448 L660 459 L582 529 L604 632 L512 580 L420 632 L442 529 L364 459 L468 448 Z"/>
+  <rect x="380" y="660" width="264" height="22" rx="11" fill="#3b2a5e"/>
+  <rect x="380" y="660" width="176" height="22" rx="11" fill="#5eead4"/>
+</svg>

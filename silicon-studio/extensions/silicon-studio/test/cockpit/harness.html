@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<!--
+	Silicon Studio - cockpit test page: media/cockpit.js and media/cockpit.css outside VS Code, with the Dark Modern /
+	Light Modern theme variables and the webview's default styles. A mock acquireVsCodeApi (mock.js) answers the page
+	with a sample state (states.js).
+	Query: ?state=a|b|c|d (no project | Johnson counter fully run | job running | failures), ?tab=overview|sim|synth|
+	shells|impl|signoff|export, ?shell=dc|icc2|pt, ?light, ?click=<data-k>,<data-k>... (clicked one after another).
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Silicon Studio Cockpit Harness</title>
+<style>
+	/* VS Code Dark Modern */
+	:root {
+		--vscode-font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+		--vscode-font-size: 13px;
+		--vscode-font-weight: normal;
+		--vscode-editor-font-family: Menlo, Monaco, 'Courier New', monospace;
+		--vscode-editor-font-size: 12px;
+		--vscode-foreground: #cccccc;
+		--vscode-descriptionForeground: #9d9d9d;
+		--vscode-errorForeground: #f85149;
+		--vscode-icon-foreground: #cccccc;
+		--vscode-focusBorder: #0078d4;
+		--vscode-editor-background: #1f1f1f;
+		--vscode-editor-foreground: #cccccc;
+		--vscode-editorWidget-background: #202020;
+		--vscode-editorWidget-border: #313131;
+		--vscode-widget-border: #313131;
+		--vscode-widget-shadow: rgba(0, 0, 0, 0.36);
+		--vscode-sideBar-background: #181818;
+		--vscode-panel-background: #181818;
+		--vscode-panel-border: #2b2b2b;
+		--vscode-panelTitle-activeBorder: #0078d4;
+		--vscode-panelTitle-activeForeground: #cccccc;
+		--vscode-panelTitle-inactiveForeground: #9d9d9d;
+		--vscode-button-background: #0078d4;
+		--vscode-button-foreground: #ffffff;
+		--vscode-button-hoverBackground: #026ec1;
+		--vscode-button-border: rgba(255, 255, 255, 0.07);
+		--vscode-button-secondaryBackground: #313131;
+		--vscode-button-secondaryForeground: #cccccc;
+		--vscode-button-secondaryHoverBackground: #3c3c3c;
+		--vscode-input-background: #313131;
+		--vscode-input-foreground: #cccccc;
+		--vscode-input-border: #3c3c3c;
+		--vscode-input-placeholderForeground: #989898;
+		--vscode-inputValidation-errorBackground: #5a1d1d;
+		--vscode-inputValidation-errorBorder: #be1100;
+		--vscode-dropdown-background: #313131;
+		--vscode-dropdown-foreground: #cccccc;
+		--vscode-dropdown-border: #3c3c3c;
+		--vscode-dropdown-listBackground: #1f1f1f;
+		--vscode-checkbox-background: #313131;
+		--vscode-checkbox-border: #3c3c3c;
+		--vscode-badge-background: #616161;
+		--vscode-badge-foreground: #f8f8f8;
+		--vscode-textLink-foreground: #4daafc;
+		--vscode-textLink-activeForeground: #4daafc;
+		--vscode-textCodeBlock-background: #2b2b2b;
+		--vscode-textPreformat-foreground: #d0d0d0;
+		--vscode-textPreformat-background: #3c3c3c;
+		--vscode-list-hoverBackground: #2a2d2e;
+		--vscode-list-activeSelectionBackground: #04395e;
+		--vscode-toolbar-hoverBackground: rgba(90, 93, 94, 0.31);
+		--vscode-progressBar-background: #0078d4;
+		--vscode-testing-iconPassed: #73c991;
+		--vscode-testing-iconFailed: #f14c4c;
+		--vscode-problemsErrorIcon-foreground: #f14c4c;
+		--vscode-problemsWarningIcon-foreground: #cca700;
+		--vscode-problemsInfoIcon-foreground: #3794ff;
+		--vscode-terminal-background: #181818;
+		--vscode-terminal-foreground: #cccccc;
+		--vscode-editorLineNumber-foreground: #6e7681;
+		--vscode-notifications-background: #1f1f1f;
+		--vscode-notifications-border: #2b2b2b;
+		--vscode-scrollbarSlider-background: rgba(121, 121, 121, 0.4);
+		--vscode-scrollbarSlider-hoverBackground: rgba(100, 100, 100, 0.7);
+		--vscode-scrollbarSlider-activeBackground: rgba(191, 191, 191, 0.4);
+		--vscode-sash-hoverBorder: #0078d4;
+		--monaco-monospace-font: var(--vscode-editor-font-family);
+	}
+	/* VS Code Light Modern */
+	:root.light {
+		--vscode-foreground: #3b3b3b;
+		--vscode-descriptionForeground: #3b3b3b;
+		--vscode-errorForeground: #f85149;
+		--vscode-icon-foreground: #3b3b3b;
+		--vscode-focusBorder: #005fb8;
+		--vscode-editor-background: #ffffff;
+		--vscode-editor-foreground: #3b3b3b;
+		--vscode-editorWidget-background: #f8f8f8;
+		--vscode-editorWidget-border: #e5e5e5;
+		--vscode-widget-border: #e5e5e5;
+		--vscode-widget-shadow: rgba(0, 0, 0, 0.16);
+		--vscode-sideBar-background: #f8f8f8;
+		--vscode-panel-background: #f8f8f8;
+		--vscode-panel-border: #e5e5e5;
+		--vscode-panelTitle-activeBorder: #005fb8;
+		--vscode-panelTitle-activeForeground: #3b3b3b;
+		--vscode-panelTitle-inactiveForeground: #3b3b3b;
+		--vscode-button-background: #005fb8;
+		--vscode-button-foreground: #ffffff;
+		--vscode-button-hoverBackground: #0258a8;
+		--vscode-button-border: rgba(0, 0, 0, 0.1);
+		--vscode-button-secondaryBackground: #e5e5e5;
+		--vscode-button-secondaryForeground: #3b3b3b;
+		--vscode-button-secondaryHoverBackground: #cccccc;
+		--vscode-input-background: #ffffff;
+		--vscode-input-foreground: #3b3b3b;
+		--vscode-input-border: #cecece;
+		--vscode-input-placeholderForeground: #767676;
+		--vscode-inputValidation-errorBackground: #f2dede;
+		--vscode-inputValidation-errorBorder: #be1100;
+		--vscode-dropdown-background: #ffffff;
+		--vscode-dropdown-foreground: #3b3b3b;
+		--vscode-dropdown-border: #cecece;
+		--vscode-dropdown-listBackground: #ffffff;
+		--vscode-checkbox-background: #f8f8f8;
+		--vscode-checkbox-border: #cecece;
+		--vscode-badge-background: #cccccc;
+		--vscode-badge-foreground: #3b3b3b;
+		--vscode-textLink-foreground: #005fb8;
+		--vscode-textLink-activeForeground: #005fb8;
+		--vscode-textCodeBlock-background: #f8f8f8;
+		--vscode-textPreformat-foreground: #3b3b3b;
+		--vscode-textPreformat-background: rgba(0, 0, 0, 0.12);
+		--vscode-list-hoverBackground: #f2f2f2;
+		--vscode-list-activeSelectionBackground: #e8e8e8;
+		--vscode-toolbar-hoverBackground: rgba(184, 184, 184, 0.31);
+		--vscode-progressBar-background: #005fb8;
+		--vscode-testing-iconPassed: #388a34;
+		--vscode-testing-iconFailed: #f14c4c;
+		--vscode-problemsErrorIcon-foreground: #e51400;
+		--vscode-problemsWarningIcon-foreground: #bf8803;
+		--vscode-problemsInfoIcon-foreground: #1a85ff;
+		--vscode-terminal-background: #f8f8f8;
+		--vscode-terminal-foreground: #3b3b3b;
+		--vscode-editorLineNumber-foreground: #6e7681;
+		--vscode-notifications-background: #ffffff;
+		--vscode-notifications-border: #e5e5e5;
+		--vscode-scrollbarSlider-background: rgba(100, 100, 100, 0.4);
+		--vscode-scrollbarSlider-hoverBackground: rgba(100, 100, 100, 0.7);
+		--vscode-scrollbarSlider-activeBackground: rgba(0, 0, 0, 0.6);
+		--vscode-sash-hoverBorder: #005fb8;
+	}
+	/* the default styles VS Code gives every webview */
+	html { background-color: var(--vscode-editor-background); scrollbar-color: var(--vscode-scrollbarSlider-background) var(--vscode-editor-background); }
+	body { background-color: transparent; color: var(--vscode-editor-foreground); font-family: var(--vscode-font-family); font-weight: var(--vscode-font-weight); font-size: var(--vscode-font-size); margin: 0; padding: 0 20px; }
+	img, video { max-width: 100%; max-height: 100%; }
+	a, a code { color: var(--vscode-textLink-foreground); }
+	code { font-family: var(--monaco-monospace-font); color: var(--vscode-textPreformat-foreground); background-color: var(--vscode-textPreformat-background); padding: 1px 3px; border-radius: 4px; }
+	pre code { padding: 0; }
+	::-webkit-scrollbar { width: 10px; height: 10px; }
+	::-webkit-scrollbar-corner { background-color: var(--vscode-editor-background); }
+	::-webkit-scrollbar-thumb { background-color: var(--vscode-scrollbarSlider-background); }
+	::-webkit-scrollbar-thumb:hover { background-color: var(--vscode-scrollbarSlider-hoverBackground); }
+	::-webkit-scrollbar-thumb:active { background-color: var(--vscode-scrollbarSlider-activeBackground); }
+</style>
+<link rel="stylesheet" href="../../media/codicons/codicon.css">
+<link rel="stylesheet" href="../../media/cockpit.css">
+<link rel="stylesheet" href="../../media/flip.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="states.js"></script>
+<script src="mock.js"></script>
+<script src="../../media/flip.js"></script>
+<script src="../../media/cockpit.js"></script>
+</body>
+</html>

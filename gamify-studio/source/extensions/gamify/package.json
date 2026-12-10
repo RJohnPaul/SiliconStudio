@@ -1,0 +1,125 @@
+{
+  "name": "gamify",
+  "displayName": "Gamify Studio",
+  "description": "Learn chip design by playing: a campaign of hands-on lessons checked automatically, XP and levels, daily quests, streaks and achievements for every step of the Silicon Studio flow.",
+  "version": "0.1.0",
+  "publisher": "vscode",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "main": "./out/extension",
+  "categories": [
+    "Education",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "virtualWorkspaces": true,
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Gamify Studio",
+      "properties": {
+        "gamify.openHubOnStartup": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the Quest Hub when a window opens without a folder, and the lesson brief when a lesson opens."
+        },
+        "gamify.celebrations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show level-up, achievement and lesson celebrations (notifications and confetti)."
+        },
+        "gamify.lessonsFolder": {
+          "type": "string",
+          "default": "",
+          "description": "Where lesson projects are created. Empty = ~/Gamify Studio Lessons."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "siliconStudio.cockpit.openOnStartup": false
+    },
+    "commands": [
+      {
+        "command": "gamify.openHub",
+        "title": "Open Quest Hub",
+        "category": "Gamify",
+        "icon": "$(rocket)"
+      },
+      {
+        "command": "gamify.startLesson",
+        "title": "Start Lesson…",
+        "category": "Gamify",
+        "icon": "$(mortar-board)"
+      },
+      {
+        "command": "gamify.continue",
+        "title": "Continue the Campaign",
+        "category": "Gamify",
+        "icon": "$(debug-continue)"
+      },
+      {
+        "command": "gamify.showLesson",
+        "title": "Show Lesson Brief",
+        "category": "Gamify",
+        "icon": "$(book)"
+      },
+      {
+        "command": "gamify.resetProgress",
+        "title": "Reset Progress…",
+        "category": "Gamify"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "gamify",
+          "title": "Gamify",
+          "icon": "resources/trophy.svg"
+        }
+      ]
+    },
+    "views": {
+      "gamify": [
+        {
+          "type": "webview",
+          "id": "gamify.questLog",
+          "name": "Quest Log"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "gamify.openHub",
+          "when": "view == gamify.questLog",
+          "group": "navigation@1"
+        },
+        {
+          "command": "gamify.startLesson",
+          "when": "view == gamify.questLog",
+          "group": "navigation@2"
+        },
+        {
+          "command": "gamify.resetProgress",
+          "when": "view == gamify.questLog",
+          "group": "more@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "gulp compile-extension:gamify"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/microsoft/vscode.git"
+  }
+}

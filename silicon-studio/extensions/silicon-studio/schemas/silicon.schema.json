@@ -92,6 +92,61 @@
 						"type": "string"
 					},
 					"description": "Runtime +plusargs passed to the simulation."
+				},
+				"expectedOutput": {
+					"type": "string",
+					"description": "File with the lines the testbench must print ($display, $monitor), e.g. \"tb/counter.expected\". The simulation passes only when its output matches line by line (trailing spaces and blank lines ignored). The cockpit's \"Use Current Output as Expected\" writes it."
+				},
+				"forces": {
+					"type": "array",
+					"description": "Value changes made in the waveform viewer: from atNs on the signal is forced to value (or released back to the testbench). Applied with Verilog force/release by an extra top module; the testbench files are not modified.",
+					"items": {
+						"type": "object",
+						"required": [
+							"signal",
+							"atNs",
+							"value"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"signal": {
+								"type": "string",
+								"pattern": "^[A-Za-z_][\\w$]*(\\.[A-Za-z_][\\w$]*)*$",
+								"description": "Hierarchical signal name, e.g. \"counter_tb.rst\" or \"counter_tb.uut.state\"."
+							},
+							"atNs": {
+								"type": "number",
+								"minimum": 0,
+								"description": "Simulation time in ns from which the value applies."
+							},
+							"value": {
+								"type": "string",
+								"pattern": "^(release|-?\\d+'[sS]?[bBhHdDoO][0-9a-fA-FxXzZ_]+)$",
+								"description": "A sized Verilog literal such as 1'b1 or 8'h1f, or \"release\"."
+							}
+						}
+					}
+				},
+				"clocks": {
+					"type": "array",
+					"description": "Signals (normally the testbench clock) replaced by a free-running clock of the given period, set in the waveform viewer.",
+					"items": {
+						"type": "object",
+						"required": [
+							"signal",
+							"periodNs"
+						],
+						"additionalProperties": false,
+						"properties": {
+							"signal": {
+								"type": "string"
+							},
+							"periodNs": {
+								"type": "number",
+								"exclusiveMinimum": 0
+							}
+						}
+					}
 				}
 			}
 		},
@@ -147,6 +202,14 @@
 						"type": "string"
 					},
 					"description": "Additional Yosys commands run after mapping (shell and script commands are not allowed)."
+				},
+				"abcGoal": {
+					"enum": [
+						"timing",
+						"area"
+					],
+					"default": "timing",
+					"description": "ABC mapping goal: timing uses the SDC clock period as the delay target; area maps for the smallest cell area."
 				}
 			}
 		},
@@ -187,6 +250,48 @@
 				"resetActiveLow": {
 					"type": "boolean",
 					"description": "Whether the reset is active low. Default: true for names ending in _n/n or starting with n."
+				}
+			}
+		},
+		"formal": {
+			"type": "object",
+			"additionalProperties": false,
+			"description": "Formal verification with Yosys SAT: proves the assert() properties of the design (inside `ifdef FORMAL) under its assume()s.",
+			"properties": {
+				"depth": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 1000,
+					"default": 20,
+					"description": "prove: maximum induction length; bmc: number of cycles checked."
+				},
+				"mode": {
+					"enum": [
+						"prove",
+						"bmc"
+					],
+					"default": "prove",
+					"description": "prove: k-induction, holds forever when it succeeds. bmc: bounded model check, no counterexample within depth cycles."
+				},
+				"top": {
+					"type": "string",
+					"pattern": "^[A-Za-z_][A-Za-z0-9_$]*$",
+					"description": "Module to check. Default: top."
+				},
+				"defines": {
+					"type": "array",
+					"items": {
+						"type": "string",
+						"pattern": "^[A-Za-z_][A-Za-z0-9_]*(=[^\\s;\"#`\\\\{}]*)?$"
+					},
+					"description": "Extra defines for the formal run, NAME or NAME=value. FORMAL is always defined."
+				},
+				"files": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"description": "Extra files with properties (files, folders or globs such as formal/*.sv). The RTL sources are always read."
 				}
 			}
 		},
@@ -397,6 +502,55 @@
 				"ctsBuffer": {
 					"type": "string",
 					"description": "Clock-tree buffer cell (default: platform)."
+				},
+				"engine": {
+					"enum": [
+						"auto",
+						"builtin",
+						"orfs"
+					],
+					"default": "auto",
+					"description": "Floorplan-to-routing engine: orfs runs OpenROAD-flow-scripts (siliconStudio.orfs.* settings), builtin Silicon Studio's OpenROAD stage scripts, auto (default) ORFS when it is installed and builtin otherwise. Signoff (extraction, timing, power, IR drop) always runs Silicon Studio's finish stage."
+				},
+				"vcdPower": {
+					"type": "boolean",
+					"default": true,
+					"description": "Also compute signoff power from the switching activity of the latest simulation's VCD."
+				},
+				"vcdScope": {
+					"type": "string",
+					"description": "Instance path of the design in the simulation VCD, e.g. \"tb/uut\". Default: the testbench top and the instance of the top module found in the testbench."
+				},
+				"irDrop": {
+					"type": "boolean",
+					"default": true,
+					"description": "Analyze IR drop of the power grid at signoff (OpenROAD PDNSim)."
+				}
+			}
+		},
+		"verification": {
+			"type": "object",
+			"additionalProperties": false,
+			"description": "Physical verification of the routed GDSII (Silicon Studio: Run Physical Verification).",
+			"properties": {
+				"drc": {
+					"type": "boolean",
+					"default": true,
+					"description": "Run the platform DRC deck."
+				},
+				"lvs": {
+					"type": "boolean",
+					"default": true,
+					"description": "Run layout-versus-schematic where the platform supports it."
+				},
+				"engine": {
+					"enum": [
+						"auto",
+						"klayout",
+						"magic"
+					],
+					"default": "auto",
+					"description": "auto: KLayout decks when the KLayout executable is installed, and Magic + Netgen for sky130 when Magic, Netgen and the sky130A PDK are installed."
 				}
 			}
 		}

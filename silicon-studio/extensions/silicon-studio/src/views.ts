@@ -10,7 +10,7 @@ import { digestEntries, RunRecord, RunStatus, RunStore, ToolInfo, ToolName, valu
 import { physicalDigest, PnrStage } from './flows';
 import { CONFIG_FILE, inputFiles, ProjectConfig, RunKind } from './project';
 
-export const KIND_LABEL: Record<RunKind, string> = { lint: 'Lint', sim: 'Simulation', synth: 'Synthesis', equiv: 'Equivalence', pnr: 'Place & Route' };
+export const KIND_LABEL: Record<RunKind, string> = { lint: 'Lint', sim: 'Simulation', synth: 'Synthesis', equiv: 'Equivalence', pnr: 'Place & Route', verify: 'Physical verification', formal: 'Formal verification' };
 export const PNR_LABEL: Record<PnrStage, string> = { floorplan: 'Floorplan', pdn: 'Power grid', place: 'Placement', cts: 'Clock tree', route: 'Routing', finish: 'Extraction & signoff timing' };
 
 /** The latest place-and-route run matching `predicate`, preferring runs of the active floorplan scenario. */
@@ -68,6 +68,11 @@ export class Staleness {
 		// Equivalence and place-and-route are about one specific netlist: a newer synthesis supersedes them.
 		if ((run.kind === 'equiv' || run.kind === 'pnr') && run.basedOn !== this.store.latest('synth', r => r.status === 'passed')?.id) {
 			return true;
+		}
+		if (run.kind === 'verify') {
+			// Verification checks one layout: a newer place and route, or a stale one, supersedes it.
+			const pnr = run.basedOn ? this.store.get(run.basedOn) : undefined;
+			return !pnr || pnr.id !== latestPnr(this.store, r => !!(r.metrics?.stages as Record<string, unknown> | undefined)?.finish)?.id || this.isStale(pnr);
 		}
 		if (run.kind === 'pnr') {
 			// The netlist's synthesis must itself be current, and the physical settings it used unchanged.
@@ -158,7 +163,7 @@ export function stageHeadline(stage: PnrStage, m: Metrics | undefined): string {
 	return fp.filter(Boolean).join(', ');
 }
 
-const TOOL_FOR: Partial<Record<RunKind, ToolName[]>> = { sim: ['iverilog', 'vvp'], synth: ['yosys'], equiv: ['yosys'], pnr: ['openroad'] };
+const TOOL_FOR: Partial<Record<RunKind, ToolName[]>> = { sim: ['iverilog', 'vvp'], synth: ['yosys'], equiv: ['yosys'], pnr: ['openroad'], formal: ['yosys'] };
 
 export class FlowProvider implements vscode.TreeDataProvider<FlowNode> {
 	private readonly changed = new vscode.EventEmitter<void>();
@@ -185,6 +190,7 @@ export class FlowProvider implements vscode.TreeDataProvider<FlowNode> {
 		const synthLinks: FlowNode[] = synth?.status === 'passed' ? [
 			{ type: 'link', label: 'Synthesis report', icon: 'graph', command: { title: 'Report', command: 'siliconStudio.showReport', arguments: [synth.id] } },
 			{ type: 'link', label: 'Gate-level schematic', icon: 'type-hierarchy', command: { title: 'Schematic', command: 'siliconStudio.showSchematic', arguments: [synth.id, 'gate'] } },
+			{ type: 'link', label: 'Logic schematic', description: 'gates and flip-flops', icon: 'symbol-event', command: { title: 'Schematic', command: 'siliconStudio.showSchematic', arguments: [synth.id, 'logic'] } },
 			{ type: 'link', label: 'RTL schematic', icon: 'type-hierarchy-sub', command: { title: 'Schematic', command: 'siliconStudio.showSchematic', arguments: [synth.id, 'rtl'] } },
 			{ type: 'link', label: 'netlist.v', description: 'gate-level Verilog', icon: 'file-code', command: { title: 'Netlist', command: 'siliconStudio.openNetlist', arguments: [synth.id] } },
 		] : [];
@@ -196,16 +202,21 @@ export class FlowProvider implements vscode.TreeDataProvider<FlowNode> {
 		const finish = (final?.metrics?.stages as Record<string, Metrics> | undefined)?.finish;
 		const drc = num(route, 'drc_violations');
 		const antenna = num(route, 'antenna_violations') ?? num(finish, 'antenna_violations');
+		const verify = store.latest('verify');
+		const verifyChecks = (verify?.metrics?.checks ?? []) as { name: string; engine: string; status: string; summary: string }[];
 		const checks: FlowNode[] = physical ? [
 			{ type: 'check', label: 'Routing DRC (TritonRoute)', value: drc === undefined ? 'not run' : `${drc} violation${drc === 1 ? '' : 's'}`, ok: drc === undefined ? undefined : drc === 0, tooltip: 'Design-rule violations reported by the detailed router against the tech LEF rules.' },
 			{ type: 'check', label: 'Antenna check', value: antenna === undefined ? 'not run' : `${antenna} violation${antenna === 1 ? '' : 's'}`, ok: antenna === undefined ? undefined : antenna === 0, tooltip: 'OpenROAD check_antennas after routing.' },
-			{ type: 'check', label: 'Foundry DRC / LVS decks', value: 'unavailable — needs the KLayout application', ok: undefined, tooltip: 'The platforms ship KLayout DRC/LVS decks, but running them needs the KLayout desktop app (not installed).' },
+			{ type: 'step', kind: 'verify', label: 'GDSII DRC + LVS' },
+			...verifyChecks.map((c): FlowNode => ({ type: 'check', label: `${c.name} (${c.engine})`, value: c.status === 'unavailable' || c.status === 'not run' ? c.summary : `${c.status} — ${c.summary}`, ok: c.status === 'passed' ? true : c.status === 'failed' || c.status === 'error' ? false : undefined, tooltip: c.summary })),
 		] : [];
 		const gds = final && fs.existsSync(path.join(store.runDir(final.id), 'outputs', 'pnr', '6_final.gds'));
 		const stages: FlowNode[] = [
+			{ type: 'link', label: 'Open Cockpit', description: 'buttons and forms for the whole flow', icon: 'dashboard', command: { title: 'Open Cockpit', command: 'siliconStudio.openCockpit' } },
 			{ type: 'stage', index: 1, title: 'RTL and verification', children: [
 				{ type: 'step', kind: 'lint', label: 'Lint' },
 				{ type: 'step', kind: 'sim', label: 'Simulation' },
+				{ type: 'step', kind: 'formal', label: 'Formal verification' },
 				{ type: 'step', kind: 'equiv', label: 'Equivalence (RTL ↔ netlist)' },
 			] },
 			{ type: 'stage', index: 2, title: 'Synthesis (Yosys + ABC)', children: [{ type: 'step', kind: 'synth', label: 'Synthesize' }, ...synthLinks] },
@@ -313,7 +324,7 @@ export class FlowProvider implements vscode.TreeDataProvider<FlowNode> {
 			item.iconPath = statusIcon(run.status);
 			item.description = `${run.status}${stale ? ' · stale' : ''} · ${timeAgo(run.startedAt)}`;
 			item.tooltip = runTooltip(run, stale);
-			item.command = { title: 'Open', command: kind === 'synth' ? 'siliconStudio.showReport' : kind === 'sim' && run.metrics?.waveform ? 'siliconStudio.showWaveform' : 'siliconStudio.openRunLog', arguments: [run.id] };
+			item.command = { title: 'Open', command: kind === 'synth' ? 'siliconStudio.showReport' : (kind === 'sim' || kind === 'formal') && run.metrics?.waveform ? 'siliconStudio.showWaveform' : 'siliconStudio.openRunLog', arguments: [run.id] };
 		} else {
 			item.iconPath = statusIcon('none');
 			item.description = 'not run';

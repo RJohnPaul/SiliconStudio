@@ -87,7 +87,7 @@
 		meta = msg;
 		full = { x: box[0], y: box[1], w: box[2], h: box[3] };
 		title.textContent = msg.title || msg.module;
-		summary = msg.module + ': ' + msg.cellCount + ' cell' + (msg.cellCount === 1 ? '' : 's') + (msg.note ? ' — ' + msg.note : '');
+		summary = msg.module + ': ' + msg.cellCount + ' cell' + (msg.cellCount === 1 ? '' : 's') + (msg.note ? ' — ' + msg.note : '') + ' Click a cell or wire to show its source line.';
 		clearSelection();
 		const st = vscode.getState();
 		setView(st && st.key === (msg.title || msg.module) && st.vb ? st.vb : full);
@@ -237,15 +237,28 @@
 	}
 	stage.addEventListener('pointerup', endDrag);
 	stage.addEventListener('pointercancel', endDrag);
+	// A click selects and shows the source code; a double-click also moves the keyboard focus to the editor.
+	function reveal(target, focus) {
+		const p = pick(target);
+		const name = p && (p.kind === 'cell' ? p.el.getAttribute('data-reveal') || p.el.id.slice(5) : p.el.getAttribute('data-net'));
+		if (name) { vscode.postMessage({ type: 'reveal', name: name, kind: p.kind, focus: !!focus }); }
+	}
 	stage.addEventListener('click', function (e) {
 		if (dragged) { dragged = false; return; }
 		select(e.target);
+		reveal(e.target, false);
 	});
-	stage.addEventListener('dblclick', function (e) {
-		const p = pick(e.target);
-		const name = p && (p.kind === 'cell' ? p.el.id.slice(5) : p.el.getAttribute('data-net'));
-		if (name) { vscode.postMessage({ type: 'reveal', name: name, kind: p.kind }); }
-	});
+	stage.addEventListener('dblclick', function (e) { reveal(e.target, true); });
+
+	// The extension sends the cells whose source covers the editor's cursor line.
+	function highlight(ids) {
+		if (!svg) { return; }
+		svg.querySelectorAll('.ss-src').forEach(function (e) { e.classList.remove('ss-src'); });
+		ids.forEach(function (id) {
+			const cell = svg.querySelector('g[id="cell_' + CSS.escape(id) + '"]');
+			if (cell) { cell.classList.add('ss-src'); }
+		});
+	}
 	window.addEventListener('keydown', function (e) {
 		if (e.key === 'Escape') { clearSelection(); }
 	});
@@ -253,6 +266,7 @@
 	window.addEventListener('message', function (e) {
 		const m = e.data;
 		if (m && m.type === 'load' && typeof m.svg === 'string') { load(m); }
+		if (m && m.type === 'highlight' && Array.isArray(m.ids)) { highlight(m.ids); }
 	});
 	vscode.postMessage({ type: 'ready' });
 }());

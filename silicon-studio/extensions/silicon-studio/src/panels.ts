@@ -6,9 +6,10 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
-import { parseYosysSrc, ToolMessage } from './diagnostics';
+import { Loc, parseYosysSrc, ToolMessage } from './diagnostics';
 import { RunRecord, RunStore } from './engine';
 import { PNR_DIR, PNR_STAGES, PnrStage, statTotals } from './flows';
+import { ClockOverride, FORCE_VALUE, HIER_NAME, SignalForce } from './project';
 import { renderSchematicSvg } from './schematic';
 import { KIND_LABEL, PNR_LABEL, prettyModule, stageHeadline } from './views';
 
@@ -18,7 +19,7 @@ function esc(s: unknown): string {
 	return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function page(webview: vscode.Webview, media: vscode.Uri, title: string, opts: { scripts?: string[]; styles?: string[]; body: string; css?: string }): string {
+export function page(webview: vscode.Webview, media: vscode.Uri, title: string, opts: { scripts?: string[]; styles?: string[]; body: string; css?: string }): string {
 	const nonce = crypto.randomBytes(16).toString('base64');
 	const csp = `default-src 'none'; img-src ${webview.cspSource} data: blob:; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';`;
 	const uri = (f: string) => webview.asWebviewUri(vscode.Uri.joinPath(media, f));
@@ -86,9 +87,16 @@ class Panel {
 			this.panel.onDidDispose(() => { this.panel = undefined; this.last = undefined; });
 		}
 		this.panel.title = title;
-		this.panel.reveal();
+		this.panel.reveal(undefined, true);
 		this.last = message;
 		if (this.ready) {
+			this.panel.webview.postMessage(message);
+		}
+	}
+
+	/** Sends a message to the open page without revealing it or replaying it on reload. */
+	post(message: unknown): void {
+		if (this.panel && this.ready) {
 			this.panel.webview.postMessage(message);
 		}
 	}
@@ -102,9 +110,21 @@ export class Panels {
 	private layoutContext: { store: RunStore; run: RunRecord } | undefined;
 	private exportDir: string | undefined;
 
-	constructor(private readonly extensionUri: vscode.Uri) {
+	/** applyEdits: saves the waveform viewer's value changes (testbench.forces / clocks) and simulates again. */
+	constructor(private readonly extensionUri: vscode.Uri, private readonly applyEdits: (edits: { forces: SignalForce[]; clocks: ClockOverride[] }) => Promise<boolean>) {
 		const media = vscode.Uri.joinPath(extensionUri, 'media');
-		this.waveform = new Panel('siliconStudio.waveform', media, ['vcd.js', 'waveform.js'], ['waveform.css'], msg => this.onSaveOrError(msg));
+		this.waveform = new Panel('siliconStudio.waveform', media, ['vcd.js', 'waveform.js'], ['waveform.css'], async msg => {
+			if (msg?.type !== 'applyEdits') {
+				return this.onSaveOrError(msg);
+			}
+			const forces = (Array.isArray(msg.forces) ? msg.forces : []).filter((f: SignalForce) => HIER_NAME.test(f?.signal) && f.atNs >= 0 && FORCE_VALUE.test(f.value))
+				.map((f: SignalForce) => ({ signal: f.signal, atNs: +f.atNs, value: f.value }));
+			const clocks = (Array.isArray(msg.clocks) ? msg.clocks : []).filter((c: ClockOverride) => HIER_NAME.test(c?.signal) && c.periodNs > 0)
+				.map((c: ClockOverride) => ({ signal: c.signal, periodNs: +c.periodNs }));
+			if (!await this.applyEdits({ forces, clocks }).catch(e => { vscode.window.showErrorMessage(`Silicon Studio: ${e.message}`); return false; })) {
+				this.waveform.post({ type: 'editsFailed' });
+			}
+		});
 		this.schematic = new Panel('siliconStudio.schematic', media, ['schematic.js'], ['schematic.css'], msg => this.onSchematicMessage(msg));
 		this.layout = new Panel('siliconStudio.layout', media, ['layout.js'], ['layout.css'], msg => this.onLayoutMessage(msg));
 	}
@@ -168,25 +188,76 @@ export class Panels {
 		}
 	}
 
+	/** Source location of a schematic cell, net or port. Cells made by ABC carry none: their connected nets' locations stand in (outputs first). */
+	private schematicSource(name: string, kind: 'cell' | 'net'): Loc | undefined {
+		const ctx = this.schematicContext;
+		const mod = ctx?.netlist.modules?.[ctx.module];
+		if (!mod) {
+			return undefined;
+		}
+		const parse = (src: unknown) => typeof src === 'string' ? parseYosysSrc(src) : undefined;
+		const cell = kind === 'cell' ? mod.cells?.[name] : undefined;
+		const direct = parse(cell?.attributes?.src) ?? parse(mod.netnames?.[name]?.attributes?.src) ?? parse(mod.cells?.[name]?.attributes?.src);
+		if (direct || !cell) {
+			return direct;
+		}
+		const conns = Object.entries(cell.connections ?? {}) as [string, (number | string)[]][];
+		conns.sort(([a], [b]) => Number(cell.port_directions?.[b] === 'output') - Number(cell.port_directions?.[a] === 'output'));
+		const nets = Object.values(mod.netnames ?? {}) as { bits?: (number | string)[]; hide_name?: number; attributes?: { src?: string } }[];
+		for (const [, bits] of conns) {
+			const net = nets.filter(n => n.attributes?.src && n.bits?.some(b => bits.includes(b))).sort((a, b) => Number(a.hide_name ?? 0) - Number(b.hide_name ?? 0))[0];
+			if (net) {
+				return parse(net.attributes!.src);
+			}
+		}
+		return undefined;
+	}
+
+	private sourceFile(loc: Loc): string {
+		return path.join(this.schematicContext!.store.project.root, loc.file.replace(/^(\.\/)?inputs\//, ''));
+	}
+
 	private async onSchematicMessage(msg: any): Promise<void> {
 		if (msg?.type !== 'reveal') {
 			return this.onSaveOrError(msg);
 		}
-		const ctx = this.schematicContext;
-		const mod = ctx?.netlist.modules?.[ctx.module];
-		if (!ctx || !mod || typeof msg.name !== 'string') {
+		if (!this.schematicContext || typeof msg.name !== 'string') {
 			return;
 		}
-		const src = (msg.kind === 'net' ? mod.netnames?.[msg.name] : mod.cells?.[msg.name])?.attributes?.src
-			?? mod.netnames?.[msg.name]?.attributes?.src ?? mod.cells?.[msg.name]?.attributes?.src;
-		const loc = typeof src === 'string' ? parseYosysSrc(src) : undefined;
+		const loc = this.schematicSource(msg.name, msg.kind === 'net' ? 'net' : 'cell');
 		if (!loc) {
 			vscode.window.setStatusBarMessage(`No source location recorded for ${msg.name}`, 4000);
 			return;
 		}
-		const file = path.join(ctx.store.project.root, loc.file.replace(/^(\.\/)?inputs\//, ''));
+		const file = this.sourceFile(loc);
+		if (!fs.existsSync(file)) {
+			vscode.window.setStatusBarMessage(`${path.basename(file)} is not in the project any more`, 4000);
+			return;
+		}
 		const line = Math.max(0, loc.line - 1);
-		await vscode.window.showTextDocument(vscode.Uri.file(file), { selection: new vscode.Range(line, Math.max(0, (loc.column ?? 1) - 1), line, Math.max(0, (loc.column ?? 1) - 1)), viewColumn: vscode.ViewColumn.Beside });
+		const col = Math.max(0, (loc.column ?? 1) - 1);
+		const endLine = Math.max(line, (loc.endLine ?? loc.line) - 1);
+		const range = new vscode.Range(line, col, endLine, loc.endLine ? Math.max(0, (loc.endColumn ?? 1) - 1) : col);
+		const editor = await vscode.window.showTextDocument(vscode.Uri.file(file), { selection: range, viewColumn: vscode.ViewColumn.Beside, preserveFocus: !msg.focus, preview: true });
+		editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+	}
+
+	/** Code -> schematic: highlights the cells and ports whose source covers the cursor line of a project file. */
+	editorSelection(editor: vscode.TextEditor): void {
+		const ctx = this.schematicContext;
+		const mod = ctx?.netlist.modules?.[ctx.module];
+		if (!mod || !/\.(s?v|vh|svh)$/i.test(editor.document.fileName)) {
+			return;
+		}
+		const line = editor.selection.active.line + 1;
+		const covers = (loc: Loc | undefined) => !!loc && line >= loc.line && line <= (loc.endLine ?? loc.line) && this.sourceFile(loc) === editor.document.fileName;
+		const ids: string[] = Object.keys(mod.cells ?? {}).filter(k => covers(this.schematicSource(k, 'cell')));
+		for (const [p, d] of Object.entries(mod.ports ?? {}) as [string, { bits: unknown[]; offset?: number }][]) {
+			if (covers(this.schematicSource(p, 'net'))) {
+				ids.push(p, ...d.bits.map((_, i) => `${p}[${(d.offset ?? 0) + i}]`));
+			}
+		}
+		this.schematic.post({ type: 'highlight', ids });
 	}
 
 	showWaveform(store: RunStore, run: RunRecord): void {
@@ -206,28 +277,34 @@ export class Panels {
 			return;
 		}
 		this.exportDir = path.join(store.project.root, 'exports');
-		this.waveform.show(`Waveform — ${run.project.name} (${run.id})`, { type: 'load', title: `${path.basename(file)} · ${run.id}`, vcd: fs.readFileSync(file, 'utf8') });
+		const tb = store.project.config.testbench;
+		this.waveform.show(`Waveform — ${run.project.name} (${run.id})`, {
+			type: 'load', title: `${path.basename(file)} · ${run.id}`, vcd: fs.readFileSync(file, 'utf8'),
+			editable: !!tb, edits: { forces: tb?.forces ?? [], clocks: tb?.clocks ?? [] },
+		});
 	}
 
-	async showSchematic(store: RunStore, run: RunRecord, view: 'gate' | 'rtl'): Promise<void> {
-		const file = path.join(store.runDir(run.id), 'outputs', view === 'gate' ? 'netlist.json' : 'rtl.json');
+	async showSchematic(store: RunStore, run: RunRecord, view: 'gate' | 'logic' | 'rtl'): Promise<void> {
+		const label = { gate: 'gate-level', logic: 'logic', rtl: 'RTL' }[view];
+		const file = path.join(store.runDir(run.id), 'outputs', { gate: 'netlist.json', logic: 'generic.json', rtl: 'rtl.json' }[view]);
 		if (!fs.existsSync(file)) {
-			vscode.window.showWarningMessage(`Run ${run.id} has no ${view === 'gate' ? 'netlist' : 'RTL'} JSON.`);
+			vscode.window.showWarningMessage(`Run ${run.id} has no ${label} netlist${view === 'logic' ? ' (runs before this version have none: synthesize again)' : ''}.`);
 			return;
 		}
 		const netlist = JSON.parse(fs.readFileSync(file, 'utf8'));
+		// Standard cells are drawn as gates and flip-flops from their Liberty functions (the run snapshot's .lib files).
+		const liberty = view === 'gate' ? run.inputs.filter(i => i.path.endsWith('.lib')).map(i => path.join(store.runDir(run.id), 'inputs', i.path)) : [];
 		try {
-			const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Laying out schematic…' }, () => renderSchematicSvg(netlist));
+			const result = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Laying out schematic…' }, () => renderSchematicSvg(netlist, { liberty } as Parameters<typeof renderSchematicSvg>[1]));
 			this.schematicContext = { netlist, module: result.module, store };
 			this.exportDir = path.join(store.project.root, 'exports');
-			const label = view === 'gate' ? 'gate-level' : 'RTL';
 			this.schematic.show(`Schematic — ${prettyModule(result.module)} (${label})`, {
 				type: 'load',
 				title: `${prettyModule(result.module)} · ${label} · ${run.id}`,
 				svg: result.svg,
 				module: result.module,
 				cellCount: result.cellCount,
-				note: view === 'gate' ? 'Synthesized netlist after technology mapping.' : 'Elaborated RTL before synthesis (coarse-grained cells).',
+				note: { gate: 'Synthesized netlist after technology mapping.', logic: 'Technology-independent gates and flip-flops (one per bit) before cell mapping.', rtl: 'Elaborated RTL before synthesis (coarse-grained cells).' }[view],
 			});
 		} catch (e) {
 			vscode.window.showErrorMessage(`Schematic: ${e.message}`);
@@ -282,7 +359,7 @@ function readText(file: string): string | undefined {
 }
 
 /** Per-cell-type area from Yosys' text `stat -liberty` table ("count  area  CELL"). */
-function areaByType(statText: string | undefined): Record<string, number> {
+export function areaByType(statText: string | undefined): Record<string, number> {
 	const result: Record<string, number> = {};
 	for (const m of (statText ?? '').matchAll(/^\s+\d+\s+([\d.]+)\s+(\S+)\s*$/gm)) {
 		result[m[2]] = parseFloat(m[1]);
@@ -430,7 +507,7 @@ function stagesOf(run: RunRecord): Partial<Record<PnrStage | 'gds', StageMetrics
 	return (run.metrics?.stages ?? {}) as Partial<Record<PnrStage | 'gds', StageMetrics>>;
 }
 
-function images(store: RunStore, run: RunRecord): { stage: PnrStage; file: string; label: string }[] {
+export function images(store: RunStore, run: RunRecord): { stage: PnrStage; file: string; label: string }[] {
 	const dir = path.join(store.runDir(run.id), PNR_DIR, 'images');
 	const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => f.endsWith('.png')).sort() : [];
 	return PNR_STAGES.flatMap(stage => files.filter(f => f.startsWith(stage)).map(f => ({ stage, file: path.join(dir, f), label: `${PNR_LABEL[stage]}${f === `${stage}.png` ? '' : ` — ${f.slice(stage.length + 1, -4).replace(/_/g, ' ')}`}` })));

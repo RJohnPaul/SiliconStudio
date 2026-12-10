@@ -13,7 +13,22 @@ const HDL_FILE = /\.(v|sv)$/i;
 const HEADER_FILE = /\.(vh|svh|vinc|inc)$/i;
 const SKIP_DIRS = new Set([STATE_DIR, 'exports', 'node_modules', '.git']);
 
-export type RunKind = 'lint' | 'sim' | 'synth' | 'equiv' | 'pnr';
+export type RunKind = 'lint' | 'sim' | 'synth' | 'equiv' | 'pnr' | 'verify' | 'formal';
+
+/** Formal verification with Yosys SAT (src/formal.ts). */
+export interface FormalConfig {
+	/** prove: k-induction up to depth; bmc: bounded check of depth cycles (default 20) */
+	depth?: number;
+	mode?: 'prove' | 'bmc';
+	/** module to check (default: top) */
+	top?: string;
+	/** extra defines for the formal run only, NAME or NAME=value (FORMAL is always defined) */
+	defines?: string[];
+	/** extra files with properties, e.g. formal/*.sv; the RTL sources are always read */
+	files?: string[];
+}
+
+export const FORMAL_DEPTH = 20;
 
 /** Floorplan knobs (PRD 5.7). A scenario overrides any of them; areas are [x0, y0, x1, y1] in microns. */
 export interface FloorplanSettings {
@@ -34,7 +49,34 @@ export interface PhysicalConfig extends FloorplanSettings {
 	minRoutingLayer?: string;
 	maxRoutingLayer?: string;
 	ctsBuffer?: string;
+	/**
+	 * Floorplan-to-routing engine: orfs = OpenROAD-flow-scripts (siliconStudio.orfs.* settings), builtin = Silicon Studio's OpenROAD
+	 * stage scripts (flow/*.tcl), auto (default) = orfs when it is installed, else builtin. Signoff always runs flow/finish.tcl.
+	 */
+	engine?: 'auto' | 'builtin' | 'orfs';
+	/** Signoff power from the latest simulation's VCD in addition to vectorless power (default true). */
+	vcdPower?: boolean;
+	/** Instance path of the design in the testbench for the VCD, e.g. "tb/uut" (default: found in the testbench). */
+	vcdScope?: string;
+	/** IR-drop analysis of the power grid at signoff (default true). */
+	irDrop?: boolean;
 }
+
+/** A value change made in the waveform viewer: from atNs on, signal (hierarchical, e.g. "tb.rst") is forced to value (a sized Verilog literal) or released. */
+export interface SignalForce {
+	signal: string;
+	atNs: number;
+	value: string;
+}
+
+/** Replaces a 1-bit signal (normally the testbench clock) by a clock of the given period. */
+export interface ClockOverride {
+	signal: string;
+	periodNs: number;
+}
+
+export const HIER_NAME = /^[A-Za-z_][\w$]*(\.[A-Za-z_][\w$]*)*$/;
+export const FORCE_VALUE = /^(release|-?\d+'[sS]?[bBhHdDoO][0-9a-fA-FxXzZ_]+)$/;
 
 export interface ProjectConfig {
 	id: string;
@@ -44,11 +86,16 @@ export interface ProjectConfig {
 	includeDirs?: string[];
 	defines?: Record<string, string | number | boolean>;
 	parameters?: Record<string, string | number>;
-	testbench?: { sources: string[]; top: string; timeoutSeconds?: number; plusargs?: string[] };
+	/** expectedOutput: a file with the lines the testbench must print ($display / $monitor), compared line by line. */
+	testbench?: { sources: string[]; top: string; timeoutSeconds?: number; plusargs?: string[]; expectedOutput?: string; forces?: SignalForce[]; clocks?: ClockOverride[] };
 	lint?: { engine?: 'auto' | 'verilator' | 'iverilog' | 'yosys'; severity?: Record<string, Severity | 'off'> };
-	synthesis?: { flatten?: boolean; abc?: boolean; liberty?: string; extraCommands?: string[] };
+	/** abcGoal: timing (default; the SDC clock period is ABC's delay target) or area (no delay target). */
+	synthesis?: { flatten?: boolean; abc?: boolean; abcGoal?: 'timing' | 'area'; liberty?: string; extraCommands?: string[] };
 	equivalence?: { reset?: string; resetActiveLow?: boolean };
+	formal?: FormalConfig;
 	physical?: PhysicalConfig;
+	/** Physical verification of the GDSII (KLayout decks, or Magic + Netgen when available). */
+	verification?: { drc?: boolean; lvs?: boolean; engine?: 'auto' | 'klayout' | 'magic' };
 	constraints?: string[];
 	pdk?: { name: string; version?: string; source?: string };
 }
@@ -180,6 +227,11 @@ export function rtlSources(root: string, config: ProjectConfig): string[] {
 	return expandEntries(root, config.sources).files.filter(f => !HEADER_FILE.test(f));
 }
 
+/** Extra property files of formal.files (RTL sources come from rtlSources). */
+export function formalSources(root: string, config: ProjectConfig): string[] {
+	return expandEntries(root, config.formal?.files).files.filter(f => !HEADER_FILE.test(f));
+}
+
 export function testbenchSources(root: string, config: ProjectConfig): string[] {
 	return expandEntries(root, config.testbench?.sources).files.filter(f => !HEADER_FILE.test(f));
 }
@@ -198,10 +250,16 @@ export function inputFiles(root: string, config: ProjectConfig, kind: RunKind): 
 	const files = new Set<string>([CONFIG_FILE]);
 	const rtl = rtlSources(root, config);
 	rtl.forEach(f => files.add(f));
-	const tb = kind === 'sim' ? testbenchSources(root, config) : [];
+	// Testbench (simulation) or property files (formal): also searched for includes.
+	const tb = kind === 'sim' ? testbenchSources(root, config) : kind === 'formal' ? formalSources(root, config) : [];
 	tb.forEach(f => files.add(f));
-	expandEntries(root, config.constraints).files.forEach(f => files.add(f));
-	if (config.synthesis?.liberty && kind !== 'sim') {
+	if (kind === 'sim' && config.testbench?.expectedOutput) {
+		expandEntries(root, [config.testbench.expectedOutput]).files.forEach(f => files.add(f));
+	}
+	if (kind !== 'formal') {
+		expandEntries(root, config.constraints).files.forEach(f => files.add(f));
+	}
+	if (config.synthesis?.liberty && kind !== 'sim' && kind !== 'formal') {
 		expandEntries(root, [config.synthesis.liberty]).files.forEach(f => files.add(f));
 	}
 	// Included files must exist inside the snapshot: everything under the configured include
@@ -287,9 +345,25 @@ export function validateProject(project: Project, kind: RunKind): Issue[] {
 			if (!tb.files.length) {
 				error('"testbench.sources" is empty.');
 			}
+			if (config.testbench.expectedOutput) {
+				expandEntries(root, [config.testbench.expectedOutput]).missing.forEach(m => error(`Expected output file not found: ${m}`));
+			}
+			for (const f of config.testbench.forces ?? []) {
+				if (!HIER_NAME.test(f?.signal ?? '') || !(f.atNs >= 0) || !FORCE_VALUE.test(String(f.value))) {
+					error(`testbench.forces: invalid entry ${JSON.stringify(f)} (signal: hierarchical name, atNs >= 0, value: a sized Verilog literal such as 4'b1010, or "release")`);
+				}
+			}
+			for (const c of config.testbench.clocks ?? []) {
+				if (!HIER_NAME.test(c?.signal ?? '') || !(c.periodNs > 0)) {
+					error(`testbench.clocks: invalid entry ${JSON.stringify(c)} (signal: hierarchical name, periodNs > 0)`);
+				}
+			}
 		}
 	}
-	if (kind !== 'sim' && config.synthesis?.liberty) {
+	if (config.formal) {
+		validateFormal(root, config, error);
+	}
+	if (kind !== 'sim' && kind !== 'formal' && config.synthesis?.liberty) {
 		const lib = expandEntries(root, [config.synthesis.liberty]);
 		lib.missing.forEach(m => error(`Liberty library not found: ${m}`));
 	}
@@ -299,7 +373,7 @@ export function validateProject(project: Project, kind: RunKind): Issue[] {
 		}
 	}
 	for (const [name, value] of Object.entries(config.defines ?? {})) {
-		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /[\s;"#`]/.test(String(value))) {
+		if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || /[\s;"#`\\{}]/.test(String(value))) {
 			error(`Invalid define ${name}=${value}`);
 		}
 	}
@@ -319,6 +393,15 @@ export function validateProject(project: Project, kind: RunKind): Issue[] {
 	} else if (kind === 'pnr') {
 		error('No "physical" section: add { "platform": "nangate45" } (or "sky130hd") to silicon.json to run place and route.');
 	}
+	if (config.synthesis?.abcGoal !== undefined && !['timing', 'area'].includes(config.synthesis.abcGoal)) {
+		error('synthesis.abcGoal must be "timing" or "area"');
+	}
+	if (config.verification?.engine !== undefined && !['auto', 'klayout', 'magic'].includes(config.verification.engine)) {
+		error('verification.engine must be "auto", "klayout" or "magic"');
+	}
+	if (kind === 'verify' && !config.physical) {
+		error('Physical verification checks the GDSII of place and route: add a "physical" section first.');
+	}
 	if (config.equivalence?.reset && !/^[A-Za-z_][A-Za-z0-9_$]*$/.test(config.equivalence.reset)) {
 		error(`Invalid equivalence.reset port name: ${config.equivalence.reset}`);
 	}
@@ -332,6 +415,29 @@ export function validateProject(project: Project, kind: RunKind): Issue[] {
 }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_$]*$/;
+
+function validateFormal(root: string, config: ProjectConfig, error: (m: string) => void): void {
+	const f = config.formal!;
+	if (typeof f !== 'object' || Array.isArray(f)) {
+		error('"formal" must be an object, e.g. { "depth": 20 }');
+		return;
+	}
+	if (f.depth !== undefined && !(Number.isInteger(f.depth) && f.depth >= 1 && f.depth <= 1000)) {
+		error('formal.depth must be a whole number of cycles between 1 and 1000');
+	}
+	if (f.mode !== undefined && !['prove', 'bmc'].includes(f.mode)) {
+		error('formal.mode must be "prove" or "bmc"');
+	}
+	if (f.top !== undefined && !IDENT.test(f.top)) {
+		error(`Invalid formal.top module name: ${f.top}`);
+	}
+	for (const d of f.defines ?? []) {
+		if (typeof d !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*(=[^\s;"#`\\{}]*)?$/.test(d)) {
+			error(`Invalid formal.defines entry ${JSON.stringify(d)} (NAME or NAME=value)`);
+		}
+	}
+	expandEntries(root, f.files).missing.forEach(m => error(`Formal property file not found: ${m}`));
+}
 
 function isRect(r: unknown): r is number[] {
 	return Array.isArray(r) && r.length === 4 && r.every(v => typeof v === 'number' && isFinite(v)) && r[2] > r[0] && r[3] > r[1];
@@ -391,6 +497,12 @@ function validatePhysical(p: PhysicalConfig, kind: RunKind, config: ProjectConfi
 	}
 	if (p.activeScenario && !names.has(p.activeScenario)) {
 		error(`physical.activeScenario "${p.activeScenario}" is not one of physical.scenarios`);
+	}
+	if (p.engine !== undefined && !['auto', 'builtin', 'orfs'].includes(p.engine)) {
+		error('physical.engine must be "auto", "builtin" or "orfs"');
+	}
+	if (p.vcdScope !== undefined && !/^[A-Za-z_][\w$]*([./][A-Za-z_][\w$]*)*$/.test(p.vcdScope)) {
+		error(`Invalid physical.vcdScope "${p.vcdScope}" (an instance path such as tb/uut)`);
 	}
 	for (const layer of [p.minRoutingLayer, p.maxRoutingLayer, p.ctsBuffer]) {
 		if (layer !== undefined && !IDENT.test(layer)) {

@@ -1,0 +1,55 @@
+{
+  "name": "silicon-studio-theme",
+  "displayName": "Silicon Studio Look",
+  "description": "Silicon Dark and Silicon Light, and the default layout of Silicon Studio. It has no code, so the look also applies in Restricted Mode, when the silicon-studio extension is turned off.",
+  "version": "0.1.0",
+  "publisher": "vscode",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Themes"
+  ],
+  "contributes": {
+    "themes": [
+      {
+        "label": "Silicon Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/silicon-dark-color-theme.json"
+      },
+      {
+        "label": "Silicon Light",
+        "uiTheme": "vs",
+        "path": "./themes/silicon-light-color-theme.json"
+      }
+    ],
+    "configurationDefaults": {
+      "workbench.startupEditor": "none",
+      "workbench.tips.enabled": false,
+      "workbench.editor.empty.hint": "hidden",
+      "extensions.ignoreRecommendations": true,
+      "git.openRepositoryInParentFolders": "never",
+      "terminal.integrated.initialHint": false,
+      "workbench.colorTheme": "Silicon Dark",
+      "workbench.preferredDarkColorTheme": "Silicon Dark",
+      "workbench.preferredLightColorTheme": "Silicon Light",
+      "workbench.activityBar.location": "top",
+      "chat.disableAIFeatures": true,
+      "editor.cursorBlinking": "smooth",
+      "editor.cursorSmoothCaretAnimation": "on",
+      "editor.smoothScrolling": true,
+      "workbench.list.smoothScrolling": true,
+      "editor.guides.bracketPairs": "active",
+      "editor.minimap.renderCharacters": false,
+      "files.associations": {
+        "*.sdc": "tcl",
+        "*.lib": "plaintext",
+        "*.lef": "plaintext",
+        "*.def": "plaintext",
+        "*.spef": "plaintext",
+        "*.expected": "plaintext"
+      }
+    }
+  }
+}

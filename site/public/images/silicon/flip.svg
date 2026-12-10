@@ -1,0 +1,204 @@
+<svg class="flip" data-mood="idle" width="256" height="256" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flip, the Silicon Studio assistant">
+<style>/*---------------------------------------------------------------------------------------------
+ *  Silicon Studio — Flip mascot moods (markup from flip.js). Pure CSS, no colours from the theme:
+ *  Flip looks the same in every theme, like an app icon.
+ *--------------------------------------------------------------------------------------------*/
+
+.flip { display: block; overflow: visible; }
+.flip .flip-bob,
+.flip .flip-eye,
+.flip .flip-eyes,
+.flip .flip-arm,
+.flip .flip-mouth,
+.flip .flip-spark,
+.flip .flip-z,
+.flip .flip-shadow,
+.flip .flip-sweat,
+.flip .flip-led,
+.flip .flip-led-halo { transform-box: fill-box; transform-origin: center; }
+.flip .flip-arm-l { transform-origin: right center; }
+.flip .flip-arm-r { transform-origin: left center; }
+
+/* Parts that only some moods show. */
+.flip .flip-eyes-happy,
+.flip .flip-eyes-closed,
+.flip .flip-brows,
+.flip .flip-sweat,
+.flip .flip-sparks,
+.flip .flip-zzz,
+.flip .flip-scan,
+.flip .flip-mouth-open,
+.flip .flip-mouth-wobble { display: none; }
+
+/* ---- idle: breathe, blink, LED glow ---- */
+.flip .flip-bob { animation: flip-bob 3.6s ease-in-out infinite; }
+.flip .flip-shadow { animation: flip-shadow 3.6s ease-in-out infinite; }
+.flip .flip-eye { animation: flip-blink 5.2s infinite; }
+.flip .flip-eye-r { animation-delay: 0.04s; }
+.flip .flip-led { animation: flip-led 2.8s ease-in-out infinite; }
+.flip .flip-led-halo { animation: flip-halo 2.8s ease-in-out infinite; }
+
+@keyframes flip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes flip-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.3; } 50% { transform: scaleX(0.92); opacity: 0.22; } }
+@keyframes flip-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.08); } 97% { transform: scaleY(1); } }
+@keyframes flip-led { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+@keyframes flip-halo { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 0.12; transform: scale(0.8); } }
+
+/* ---- thinking: eyes up, a scan line sweeps the die, LED pulses teal ---- */
+svg.flip[data-mood="thinking"] .flip-eyes { transform: translate(2.2px, -3px); transition: transform 0.25s ease; }
+svg.flip[data-mood="thinking"] .flip-scan { display: inline; animation: flip-scan 1.35s linear infinite; }
+svg.flip[data-mood="thinking"] .flip-led,
+svg.flip[data-mood="thinking"] .flip-led-halo { fill: #5eead4; animation-duration: 0.7s; }
+svg.flip[data-mood="thinking"] .flip-bob { animation-duration: 2.2s; }
+@keyframes flip-scan { from { transform: translateY(0); } to { transform: translateY(58px); } }
+
+/* ---- talking: the mouth moves, the pins wiggle a little ---- */
+svg.flip[data-mood="talking"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="talking"] .flip-mouth-open { display: inline; animation: flip-talk 0.32s ease-in-out infinite alternate; }
+svg.flip[data-mood="talking"] .flip-arm-l { animation: flip-wiggle-l 0.9s ease-in-out infinite; }
+svg.flip[data-mood="talking"] .flip-arm-r { animation: flip-wiggle-r 0.9s ease-in-out infinite; }
+svg.flip[data-mood="talking"] .flip-led,
+svg.flip[data-mood="talking"] .flip-led-halo { fill: #5eead4; }
+@keyframes flip-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.05); } }
+@keyframes flip-wiggle-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+@keyframes flip-wiggle-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+
+/* ---- happy: ^ ^ eyes, a hop and sparks ---- */
+svg.flip[data-mood="happy"] .flip-eyes { display: none; }
+svg.flip[data-mood="happy"] .flip-eyes-happy { display: inline; }
+svg.flip[data-mood="happy"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="happy"] .flip-mouth-open { display: inline; transform: scale(1.15, 0.95); }
+svg.flip[data-mood="happy"] .flip-sparks { display: inline; }
+svg.flip[data-mood="happy"] .flip-spark { animation: flip-twinkle 1.6s ease-in-out infinite; }
+svg.flip[data-mood="happy"] .flip-spark-2 { animation-delay: 0.4s; }
+svg.flip[data-mood="happy"] .flip-spark-3 { animation-delay: 0.8s; }
+svg.flip[data-mood="happy"] .flip-bob { animation: flip-hop 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+svg.flip[data-mood="happy"] .flip-shadow { animation: flip-hop-shadow 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+svg.flip[data-mood="happy"] .flip-led { fill: #fde047; }
+@keyframes flip-twinkle { 0%, 100% { transform: scale(0.4) rotate(0); opacity: 0; } 40%, 60% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@keyframes flip-hop { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(-6px); } 40% { transform: translateY(0) scaleY(0.97); } }
+@keyframes flip-hop-shadow { 0%, 55%, 100% { transform: scaleX(1); opacity: 0.3; } 25% { transform: scaleX(0.75); opacity: 0.15; } }
+
+/* ---- worried: brows, a sweat drop, wobbly mouth, red LED ---- */
+svg.flip[data-mood="worried"] .flip-brows { display: inline; }
+svg.flip[data-mood="worried"] .flip-sweat { display: inline; animation: flip-drip 2.2s ease-in infinite; }
+svg.flip[data-mood="worried"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="worried"] .flip-mouth-wobble { display: inline; }
+svg.flip[data-mood="worried"] .flip-eye { transform: scaleY(0.82); animation: none; }
+svg.flip[data-mood="worried"] .flip-led,
+svg.flip[data-mood="worried"] .flip-led-halo { fill: #f87171; animation-duration: 1.1s; }
+@keyframes flip-drip { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 0.9; } 80% { transform: translateY(5px); opacity: 0.9; } 100% { transform: translateY(7px); opacity: 0; } }
+
+/* ---- sleeping: eyes closed, floating z's, LED off ---- */
+svg.flip[data-mood="sleeping"] .flip-eyes { display: none; }
+svg.flip[data-mood="sleeping"] .flip-eyes-closed { display: inline; }
+svg.flip[data-mood="sleeping"] .flip-mouth-smile { opacity: 0.55; }
+svg.flip[data-mood="sleeping"] .flip-zzz { display: inline; }
+svg.flip[data-mood="sleeping"] .flip-z { animation: flip-z 3s ease-out infinite; }
+svg.flip[data-mood="sleeping"] .flip-z-2 { animation-delay: 1.5s; }
+svg.flip[data-mood="sleeping"] .flip-led { fill: #475569; animation: none; }
+svg.flip[data-mood="sleeping"] .flip-led-halo { opacity: 0; animation: none; }
+svg.flip[data-mood="sleeping"] .flip-bob { animation-duration: 5.5s; }
+@keyframes flip-z { 0% { transform: translate(0, 4px) scale(0.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(6px, -8px) scale(1.1); opacity: 0; } }
+
+</style><defs>
+	<linearGradient id="flip1-body" x1="0" y1="0" x2="0.35" y2="1">
+		<stop offset="0" stop-color="#2a4370"/><stop offset="0.55" stop-color="#162540"/><stop offset="1" stop-color="#0b1424"/>
+	</linearGradient>
+	<linearGradient id="flip1-rim" x1="0" y1="0" x2="1" y2="1">
+		<stop offset="0" stop-color="#5b7fb8"/><stop offset="1" stop-color="#1d3157"/>
+	</linearGradient>
+	<linearGradient id="flip1-pin" x1="0" y1="0" x2="0" y2="1">
+		<stop offset="0" stop-color="#ffe0a3"/><stop offset="0.5" stop-color="#f2b155"/><stop offset="1" stop-color="#c97a26"/>
+	</linearGradient>
+	<linearGradient id="flip1-pinh" x1="0" y1="0" x2="1" y2="0">
+		<stop offset="0" stop-color="#c97a26"/><stop offset="0.5" stop-color="#f2b155"/><stop offset="1" stop-color="#ffe0a3"/>
+	</linearGradient>
+	<linearGradient id="flip1-ring" x1="0" y1="0" x2="1" y2="1">
+		<stop offset="0" stop-color="#6ff3dd"/><stop offset="1" stop-color="#38bdf8"/>
+	</linearGradient>
+	<radialGradient id="flip1-screen" cx="0.45" cy="0.35" r="0.85">
+		<stop offset="0" stop-color="#133650"/><stop offset="1" stop-color="#07111d"/>
+	</radialGradient>
+	<linearGradient id="flip1-scan" x1="0" y1="0" x2="0" y2="1">
+		<stop offset="0" stop-color="#5eead4" stop-opacity="0"/><stop offset="0.5" stop-color="#5eead4" stop-opacity="0.35"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/>
+	</linearGradient>
+	<filter id="flip1-glow" x="-60%" y="-60%" width="220%" height="220%">
+		<feGaussianBlur stdDeviation="1.8" result="b"/>
+		<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+	</filter>
+	<filter id="flip1-soft" x="-30%" y="-30%" width="160%" height="160%">
+		<feGaussianBlur stdDeviation="3.2"/>
+	</filter>
+	<clipPath id="flip1-die"><rect x="33" y="38" width="54" height="44" rx="11"/></clipPath>
+</defs>
+<ellipse class="flip-shadow" cx="60" cy="113" rx="27" ry="3.6" fill="#000" opacity="0.3"/>
+<g class="flip-bob">
+	<g class="flip-antenna">
+		<path d="M60 26 C60 18 65 13.5 70.5 11" fill="none" stroke="#9fb3d1" stroke-width="2.2" stroke-linecap="round"/>
+		<circle class="flip-led-halo" cx="72" cy="10" r="7" fill="#fbbf24" opacity="0.28" filter="url(#flip1-soft)"/>
+		<circle class="flip-led" cx="72" cy="10" r="4.2" fill="#fbbf24"/>
+		<circle cx="70.6" cy="8.6" r="1.3" fill="#fff" opacity="0.8"/>
+	</g>
+	<g class="flip-arm flip-arm-l" fill="url(#flip1-pinh)">
+		<rect x="12" y="46" width="12" height="5.5" rx="2.75"/>
+		<rect x="12" y="57" width="12" height="5.5" rx="2.75"/>
+		<rect x="12" y="68" width="12" height="5.5" rx="2.75"/>
+	</g>
+	<g class="flip-arm flip-arm-r" fill="url(#flip1-pinh)">
+		<rect x="96" y="46" width="12" height="5.5" rx="2.75"/>
+		<rect x="96" y="57" width="12" height="5.5" rx="2.75"/>
+		<rect x="96" y="68" width="12" height="5.5" rx="2.75"/>
+	</g>
+	<g class="flip-feet" fill="url(#flip1-pin)">
+		<rect class="flip-foot-l" x="42" y="95" width="9" height="11" rx="3.2"/>
+		<rect class="flip-foot-r" x="69" y="95" width="9" height="11" rx="3.2"/>
+	</g>
+	<rect x="22" y="25" width="76" height="73" rx="18" fill="url(#flip1-body)"/>
+	<rect x="22.75" y="25.75" width="74.5" height="71.5" rx="17.25" fill="none" stroke="url(#flip1-rim)" stroke-width="1.5"/>
+	<path d="M30 34 Q31 28 39 27.5 L80 27.5 Q70 31 52 31 Q36 31 30 34 Z" fill="#fff" opacity="0.09"/>
+	<circle cx="30.5" cy="33.5" r="2.1" fill="#5eead4" opacity="0.55"/>
+	<text x="60" y="92.5" text-anchor="middle" font-family="ui-monospace, Menlo, monospace" font-size="6.4" letter-spacing="1.6" fill="#8aa1c4" opacity="0.45">FL1P</text>
+	<g class="flip-face">
+		<rect x="31.5" y="36.5" width="57" height="47" rx="12.5" fill="none" stroke="#5eead4" stroke-opacity="0.18" stroke-width="3" filter="url(#flip1-soft)"/>
+		<rect x="33" y="38" width="54" height="44" rx="11" fill="url(#flip1-screen)"/>
+		<g clip-path="url(#flip1-die)">
+			<g stroke="#5eead4" stroke-opacity="0.07" stroke-width="1">
+				<path d="M33 45.5 H87 M33 52.5 H87 M33 59.5 H87 M33 66.5 H87 M33 73.5 H87"/>
+				<path d="M44 38 V82 M60 38 V82 M76 38 V82" stroke-dasharray="1.5 3"/>
+			</g>
+			<path d="M33 38 H57 L43 82 H33 Z" fill="#fff" opacity="0.035"/>
+			<rect class="flip-scan" x="33" y="30" width="54" height="12" fill="url(#flip1-scan)"/>
+		</g>
+		<rect x="33" y="38" width="54" height="44" rx="11" fill="none" stroke="url(#flip1-ring)" stroke-width="2.2"/>
+		<g class="flip-brows" stroke="#5eead4" stroke-width="2" stroke-linecap="round" fill="none">
+			<path d="M44 49.5 L52.5 46.5"/><path d="M76 49.5 L67.5 46.5"/>
+		</g>
+		<g class="flip-eyes" filter="url(#flip1-glow)">
+			<g class="flip-eye flip-eye-l"><rect x="45" y="50" width="8.5" height="13.5" rx="4.25" fill="#5eead4"/><circle cx="47.6" cy="53.2" r="1.5" fill="#fff" opacity="0.85"/></g>
+			<g class="flip-eye flip-eye-r"><rect x="66.5" y="50" width="8.5" height="13.5" rx="4.25" fill="#5eead4"/><circle cx="69.1" cy="53.2" r="1.5" fill="#fff" opacity="0.85"/></g>
+		</g>
+		<g class="flip-eyes-happy" stroke="#5eead4" stroke-width="2.8" stroke-linecap="round" fill="none" filter="url(#flip1-glow)">
+			<path d="M44.5 59 Q49.25 50.5 54 59"/><path d="M66 59 Q70.75 50.5 75.5 59"/>
+		</g>
+		<g class="flip-eyes-closed" stroke="#5eead4" stroke-width="2.6" stroke-linecap="round" fill="none" opacity="0.8">
+			<path d="M44.5 57 Q49.25 61.5 54 57"/><path d="M66 57 Q70.75 61.5 75.5 57"/>
+		</g>
+		<ellipse cx="40.5" cy="70" rx="3.6" ry="2.2" fill="#f472b6" opacity="0.42"/>
+		<ellipse cx="79.5" cy="70" rx="3.6" ry="2.2" fill="#f472b6" opacity="0.42"/>
+		<path class="flip-mouth flip-mouth-smile" d="M54.5 69.5 Q60 75 65.5 69.5" fill="none" stroke="#5eead4" stroke-width="2.3" stroke-linecap="round"/>
+		<ellipse class="flip-mouth flip-mouth-open" cx="60" cy="71.5" rx="4" ry="2.8" fill="#5eead4"/>
+		<path class="flip-mouth flip-mouth-wobble" d="M54 72 Q57 69.5 60 72 Q63 74.5 66 72" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round"/>
+	</g>
+	<path class="flip-sweat" d="M95 27 Q99 33.5 99 36.2 A4 4 0 0 1 91 36.2 Q91 33.5 95 27 Z" fill="#7dd3fc" opacity="0.9"/>
+</g>
+<g class="flip-sparks" fill="#fde68a">
+	<path class="flip-spark flip-spark-1" d="M100 22 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6 z"/>
+	<path class="flip-spark flip-spark-2" d="M17 26 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 z"/>
+	<path class="flip-spark flip-spark-3" d="M106 60 l1 2.5 2.5 1 -2.5 1 -1 2.5 -1 -2.5 -2.5 -1 2.5 -1 z"/>
+</g>
+<g class="flip-zzz" fill="#9fb3d1" font-family="ui-rounded, -apple-system, sans-serif" font-weight="700">
+	<text class="flip-z flip-z-1" x="88" y="24" font-size="10">z</text>
+	<text class="flip-z flip-z-2" x="96" y="14" font-size="13">z</text>
+</g>
+</svg>

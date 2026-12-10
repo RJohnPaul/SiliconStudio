@@ -1,0 +1,83 @@
+import RevealAnimation from '@/src/components/animation/reveal-animation';
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
+import { TactileLink } from './ui/tactile-button';
+import Image from 'next/image';
+import { HeroBeam } from './hero-beam';
+
+/** Numbers measured with the bundled OpenROAD on an Apple M2 Max (SILICON_STUDIO.md). */
+const proof = [
+  { value: '~10 s', label: 'PWM template from Verilog to GDSII on nangate45' },
+  { value: '0', label: 'DRC violations after routing, with equivalence proven' },
+  { value: '443 MHz', label: 'signoff fmax, with +7.74 ns of slack' },
+];
+
+export function Hero() {
+  return (
+    <section
+      id="top"
+      className="relative overflow-hidden bg-[radial-gradient(90%_60%_at_50%_0%,rgb(45_212_191/0.13)_0%,transparent_60%)] pt-32 pb-16 md:pt-40 lg:pb-24"
+    >
+      {/* A die-grid backdrop, after Magic UI's GridPattern: 32 px cells faded out from the top centre. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(rgb(255_255_255/0.045)_1px,transparent_1px),linear-gradient(90deg,rgb(255_255_255/0.045)_1px,transparent_1px)] [background-size:32px_32px] [mask-image:radial-gradient(60%_45%_at_50%_10%,#000_20%,transparent_100%)]"
+      />
+      <div className="main-container relative space-y-14 lg:space-y-19">
+        <div className="relative z-10 space-y-3 text-center">
+          <RevealAnimation delay={0.1}>
+            <h1 className="text-manrope-heading-3 md:text-manrope-heading-2 lg:text-manrope-heading-1 font-medium text-white/95">
+              RTL to GDSII,{' '}
+              <span className="font-instrument-serif text-is-heading-3 md:text-is-heading-2 lg:text-is-heading-1 pb-1 leading-[1.1] font-normal text-white/55 italic">
+                on your Mac.
+              </span>
+            </h1>
+          </RevealAnimation>
+
+          <RevealAnimation delay={0.2}>
+            <p className="text-tagline-1 mx-auto max-w-[34rem] text-white/60">
+              A chip-design IDE on open EDA tools, with a small assistant model trained on the flow
+              and running on this machine.
+            </p>
+          </RevealAnimation>
+
+          <RevealAnimation delay={0.3}>
+            <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row md:mt-12">
+              <TactileLink href="#get">
+                Get Silicon Studio
+                <ArrowRightIcon aria-hidden size={16} weight="bold" className="transition-transform duration-300 group-hover/tactile:translate-x-0.5" />
+              </TactileLink>
+              <TactileLink href="#model" tone="graphite">
+                Meet the model
+              </TactileLink>
+            </div>
+          </RevealAnimation>
+        </div>
+
+        <RevealAnimation delay={0.4}>
+          <HeroBeam>
+            <Image
+              src="/images/silicon/editor.png"
+              alt="Silicon Studio with a Verilog file, the flow cockpit and Flip in the side bar"
+              width={1600}
+              height={1000}
+              className="size-full"
+              sizes="(max-width: 1290px) 100vw, 1180px"
+              priority
+            />
+          </HeroBeam>
+        </RevealAnimation>
+
+        <dl className="mx-auto grid max-w-[1180px] grid-cols-1 border-t border-white/10 sm:grid-cols-3">
+          {proof.map((item, i) => (
+            <RevealAnimation key={item.value} delay={0.1 + i * 0.1}>
+              <div className="space-y-1.5 border-white/10 py-6 max-sm:border-b sm:px-6 sm:py-8 sm:not-first:border-l">
+                <dt className="font-manrope text-manrope-heading-4 font-medium text-white/92">{item.value}</dt>
+                <dd className="text-tagline-2 text-white/50">{item.label}</dd>
+              </div>
+            </RevealAnimation>
+          ))}
+        </dl>
+      </div>
+    </section>
+  );
+}

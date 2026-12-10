@@ -9,8 +9,10 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { applySeverityOverrides, parseIverilogLog, parseOpenroadLog, parseVerilatorLog, parseVvpLog, parseYosysLog, ToolMessage } from './diagnostics';
 import { comparableDigest, exec, ExecResult, RunContext, RunRecord, RunSource, RunStore, sha256File, ToolInfo, ToolName, Tools, valueDigest } from './engine';
+import { detectOrfs, importOrfsResults, ORFS_DOCKER_FLOW_DIR, ORFS_DOCKER_IMAGE, ORFS_STAGE_TARGETS, orfsConfigMk, orfsPlan } from './orfs';
+import { assertExpr, cexScript, failingAsserts, fixCexVcd, formalScript, FormalScriptOptions, parseFormalLog } from './formal';
 import { loadPlatform, physicalSynthScript, PlatformInfo } from './physicalSynth';
-import { CONFIG_FILE, expandEntries, FloorplanSettings, includeDirs, inputFiles, Project, ProjectConfig, rtlSources, RunKind, testbenchSources, toPosix, unsafeYosysCommand, validateProject } from './project';
+import { ClockOverride, CONFIG_FILE, expandEntries, FloorplanSettings, FORMAL_DEPTH, formalSources, includeDirs, inputFiles, Project, ProjectConfig, rtlSources, RunKind, SignalForce, testbenchSources, toPosix, unsafeYosysCommand, validateProject } from './project';
 
 export class UserError extends Error { }
 class Cancelled extends Error { }
@@ -27,6 +29,91 @@ const ZERO_FAILURES = /\b0\s+(fail(ed|ures?|s)?|mismatches|errors?)\b|\b(failure
 export function failureLine(log: string): string | undefined {
 	return log.split('\n').find(l => /\b(FAIL(ED|URES?|S)?|MISMATCH(ES)?)\b/i.test(l.replace(ZERO_FAILURES, '')));
 }
+/** Simulator messages that are not the testbench's own output. */
+const SIM_CHATTER = /^(VCD|FST|LXT2?) (info|warning):|: \$(finish|stop) called at /;
+
+/** What the testbench printed ($display, $monitor, ...), without simulator chatter. */
+export function simulationOutput(log: string): string[] {
+	return log.split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l && !SIM_CHATTER.test(l));
+}
+
+export interface GoldenComparison {
+	file: string;
+	matched: boolean;
+	expected: number;
+	compared: number;
+	firstDifference?: { line: number; expected: string; actual: string };
+}
+
+/** Compares output lines with an expected-output file, line by line (trailing spaces and blank lines ignored). */
+export function compareGolden(file: string, expectedText: string, actual: string[]): GoldenComparison {
+	const expected = expectedText.split('\n').map(l => l.replace(/\s+$/, '')).filter(Boolean);
+	const n = Math.max(expected.length, actual.length);
+	for (let i = 0; i < n; i++) {
+		if (expected[i] !== actual[i]) {
+			return { file, matched: false, expected: expected.length, compared: i, firstDifference: { line: i + 1, expected: expected[i] ?? '(end of expected output)', actual: actual[i] ?? '(no more output)' } };
+		}
+	}
+	return { file, matched: true, expected: expected.length, compared: n };
+}
+
+interface VerifyResult {
+	name: string;
+	engine: string;
+	status: 'passed' | 'failed' | 'unavailable' | 'error' | 'not run';
+	summary: string;
+	details?: { rule: string; count: number; description?: string }[];
+	report?: string;
+}
+
+const XML_ENTITY: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&apos;': "'" };
+const xmlText = (s: string) => s.replace(/&(lt|gt|amp|quot|apos);/g, e => XML_ENTITY[e]).trim();
+
+/** Violations per rule of a KLayout report database (.lyrdb): items' categories (quoted when they contain a dot), summed multiplicity. */
+export function parseLyrdb(xml: string): { total: number; details: { rule: string; count: number; description?: string }[] } {
+	const unquote = (s: string) => xmlText(s).replace(/^'(.*)'$/, '$1');
+	const descriptions = new Map([...xml.matchAll(/<category>\s*<name>([^<]*)<\/name>\s*<description>([^<]*)<\/description>/g)].map(m => [unquote(m[1]), xmlText(m[2])]));
+	const counts = new Map<string, number>();
+	for (const item of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+		const rule = unquote(/<category>([^<]*)<\/category>/.exec(item[1])?.[1] ?? '?');
+		const multiplicity = parseInt(/<multiplicity>(\d+)<\/multiplicity>/.exec(item[1])?.[1] ?? '1', 10);
+		counts.set(rule, (counts.get(rule) ?? 0) + multiplicity);
+	}
+	const details = [...counts].sort((a, b) => b[1] - a[1]).map(([rule, count]) => ({ rule, count, description: descriptions.get(rule) }));
+	return { total: details.reduce((n, d) => n + d.count, 0), details };
+}
+
+/** Number of rules (top-level categories) a KLayout report database lists. */
+function parseLyrdbRules(xml: string): number {
+	return (/<categories>([\s\S]*)<\/categories>\s*<cells>/.exec(xml)?.[1].match(/<category>\s*<name>/g) ?? []).length;
+}
+
+function readText(file: string): string | undefined {
+	try {
+		return fs.readFileSync(file, 'utf8');
+	} catch {
+		return undefined;
+	}
+}
+
+/** The sky130A PDK (open_pdks / volare layout) for Magic and Netgen: siliconStudio.pdk.root, $PDK_ROOT, ~/.silicon-studio/pdks, ~/.volare. */
+export function sky130Pdk(): { root: string; magicrc: string; netgenSetup: string; cellSpice: string } | undefined {
+	const configured = vscode.workspace.getConfiguration('siliconStudio').get<string>('pdk.root', '');
+	const roots = [configured, process.env.PDK_ROOT ?? '', path.join(os.homedir(), '.silicon-studio', 'pdks'), path.join(os.homedir(), '.volare')].filter(Boolean).map(r => r.replace(/^~(?=\/|$)/, os.homedir()));
+	for (const root of roots) {
+		const pdk = {
+			root,
+			magicrc: path.join(root, 'sky130A', 'libs.tech', 'magic', 'sky130A.magicrc'),
+			netgenSetup: path.join(root, 'sky130A', 'libs.tech', 'netgen', 'sky130A_setup.tcl'),
+			cellSpice: path.join(root, 'sky130A', 'libs.ref', 'sky130_fd_sc_hd', 'spice', 'sky130_fd_sc_hd.spice'),
+		};
+		if (fs.existsSync(pdk.magicrc) && fs.existsSync(pdk.netgenSetup) && fs.existsSync(pdk.cellSpice)) {
+			return pdk;
+		}
+	}
+	return undefined;
+}
+
 /** Compiled simulator images embed heap addresses and absolute paths; they are not engineering outputs. */
 const NOT_COMPARED = /\.vvp$|\/config\.tcl$/;
 
@@ -38,6 +125,11 @@ export const PNR_CHECKPOINT: Record<PnrStage, string> = {
 };
 export const PNR_DIR = 'outputs/pnr';
 const PLATFORM_INPUT = '.silicon-platform';
+/** Where physical verification keeps the place-and-route results it checks (inside its input snapshot). */
+const PNR_INPUT = '.silicon-pnr';
+/** The simulation VCD a place-and-route run uses for activity-based signoff power. */
+const ACTIVITY_INPUT = '.silicon-activity.vcd';
+const MAX_ACTIVITY_BYTES = 64 * 1024 * 1024;
 
 export interface PnrOptions {
 	stopAfter?: PnrStage;
@@ -45,6 +137,16 @@ export interface PnrOptions {
 	/** A previous place-and-route run whose checkpoints feed fromStage. */
 	fromRun?: RunRecord;
 	scenario?: string;
+	/** Instance path of the design in the simulation VCD (activity-based power) and the simulation run it came from. */
+	vcdScope?: string;
+	vcdRun?: string;
+}
+
+/** The instance name of `top` in a testbench (Verilog source, comments removed), e.g. "uut". */
+export function instanceOf(top: string, testbench: string): string | undefined {
+	const text = testbench.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+	const re = new RegExp(`(?:^|[\\s;])${top.replace(/\$/g, '\\$')}\\s*(?:#\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*)?([A-Za-z_][\\w$]*)\\s*\\(`);
+	return re.exec(text)?.[1];
 }
 
 /** The floorplan used by a run: the physical section, overridden by the named (or active) scenario. */
@@ -75,7 +177,7 @@ function tcl(value: unknown): string {
 }
 
 /** The first create_clock period in the SDC files (comments ignored, simple "set var value" resolved). */
-function sdcClock(inputsDir: string, config: ProjectConfig): { periodPs?: number; hasClock: boolean } {
+export function sdcClock(inputsDir: string, config: ProjectConfig): { periodPs?: number; hasClock: boolean } {
 	let hasClock = false;
 	for (const file of expandEntries(inputsDir, config.constraints).files) {
 		const text = fs.readFileSync(path.join(inputsDir, file), 'utf8').replace(/^\s*#.*$/gm, '').replace(/;\s*#.*$/gm, '');
@@ -109,14 +211,29 @@ function stageOfFile(file: string): PnrStage | undefined {
 	return PNR_STAGES.find(st => file.startsWith(`${st}.`) || file.startsWith(`${st}_`));
 }
 
+/** Where OpenROAD-flow-scripts is and how it runs (siliconStudio.orfs.* settings), and whether it can run now. */
+export function orfsSetup(tools: Record<ToolName, ToolInfo> | undefined): { ok: boolean; detail: string; mode: 'local' | 'docker'; flowDir: string; image: string; version?: string } {
+	const config = vscode.workspace.getConfiguration('siliconStudio');
+	const mode = config.get<'local' | 'docker'>('orfs.mode', 'local');
+	const image = config.get<string>('orfs.dockerImage', '') || ORFS_DOCKER_IMAGE;
+	if (mode === 'docker') {
+		const docker = tools?.docker;
+		return { ok: docker?.mode === 'native', detail: docker?.mode === 'native' ? `Docker image ${image}` : `docker is not installed (${INSTALL_HINT.docker})`, mode, flowDir: ORFS_DOCKER_FLOW_DIR, image };
+	}
+	const flowDir = (config.get<string>('orfs.flowDir', '') || path.join(os.homedir(), '.silicon-studio', 'tools', 'OpenROAD-flow-scripts', 'flow')).replace(/^~(?=\/|$)/, os.homedir());
+	const found = detectOrfs(flowDir);
+	const missing = [!found.ok && found.detail, tools?.make.mode !== 'native' && `GNU make is not installed (${INSTALL_HINT.make})`, tools?.openroad.mode !== 'native' && 'openroad is not installed'].filter(Boolean);
+	return { ok: !missing.length, detail: missing.length ? missing.join('; ') : `${flowDir}${found.version ? ` (commit ${found.version.slice(0, 7)})` : ''}`, mode, flowDir, image, version: found.version };
+}
+
 export interface FlowHost {
 	readonly extensionPath: string;
 	readonly tools: Tools;
-	readonly output: vscode.OutputChannel;
+	readonly output: Pick<vscode.OutputChannel, 'append' | 'appendLine'>;
 	publish(project: Project, ctx: RunContext, messages: ToolMessage[]): void;
 }
 
-const REQUIRED: Record<RunKind, ToolName[]> = { lint: [], sim: ['iverilog', 'vvp'], synth: ['yosys'], equiv: ['yosys'], pnr: ['openroad'] };
+const REQUIRED: Record<RunKind, ToolName[]> = { lint: [], sim: ['iverilog', 'vvp'], synth: ['yosys'], equiv: ['yosys'], pnr: ['openroad'], verify: [], formal: ['yosys'] };
 const INSTALL_HINT: Record<ToolName, string> = {
 	yosys: 'install Yosys (https://yosyshq.net/yosys/download.html, e.g. "brew install yosys") or set siliconStudio.yosys.engine to "wasm"',
 	iverilog: 'install Icarus Verilog (e.g. "brew install icarus-verilog")',
@@ -124,7 +241,27 @@ const INSTALL_HINT: Record<ToolName, string> = {
 	verilator: 'install Verilator (e.g. "brew install verilator")',
 	openroad: 'install OpenROAD (https://openroad.org; see SILICON_STUDIO.md) or set siliconStudio.tools.openroadPath',
 	klayout: 'run "Silicon Studio: Set Up GDSII Export (KLayout)" or set siliconStudio.tools.klayoutPython',
+	klayoutApp: 'install the KLayout executable (see process-setup.md) or set siliconStudio.tools.klayoutPath',
+	magic: 'install Magic (http://opencircuitdesign.com/magic; see process-setup.md) or set siliconStudio.tools.magicPath',
+	netgen: 'install Netgen (http://opencircuitdesign.com/netgen; see process-setup.md) or set siliconStudio.tools.netgenPath',
+	make: 'install GNU make 4 ("brew install make") or set siliconStudio.tools.makePath',
+	docker: 'install and start Docker Desktop, or set siliconStudio.tools.dockerPath',
 };
+
+/** Extra top module that applies the waveform viewer's value changes to the testbench with force/release (absolute times in ns). */
+export function stimulusModule(forces: readonly SignalForce[], clocks: readonly ClockOverride[]): string | undefined {
+	if (!forces.length && !clocks.length) {
+		return undefined;
+	}
+	const ns = (v: number) => String(+v.toFixed(6));
+	const lines = ['// Added by Silicon Studio: value changes made in the waveform viewer (silicon.json testbench.forces / testbench.clocks).', '`timescale 1ns/1ps', 'module silicon_stimulus;'];
+	clocks.forEach((c, i) => lines.push(`  reg ss_clk${i} = 1'b0;`, `  always #${ns(c.periodNs / 2)} ss_clk${i} = ~ss_clk${i};`, `  initial force ${c.signal} = ss_clk${i};`));
+	for (const f of [...forces].sort((a, b) => a.atNs - b.atNs)) {
+		lines.push(f.value === 'release' ? `  initial #${ns(f.atNs)} release ${f.signal};` : `  initial #${ns(f.atNs)} force ${f.signal} = ${f.value};`);
+	}
+	lines.push('endmodule', '');
+	return lines.join('\n');
+}
 
 function quote(arg: string): string {
 	return /[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg;
@@ -297,6 +434,13 @@ export class Flows {
 			if (kind === 'pnr') {
 				source = this.pnrSource(store, opts.basedOn);
 				this.checkResume(store, opts.basedOn!, opts.pnr ?? {});
+				const activity = this.activity(store);
+				if (activity) {
+					source.extra!.push({ from: activity.vcd, to: ACTIVITY_INPUT });
+					opts = { ...opts, pnr: { ...opts.pnr, vcdScope: activity.scope, vcdRun: activity.run } };
+				}
+			} else if (kind === 'verify') {
+				source = this.verifySource(store, opts.basedOn);
 			} else if (kind === 'equiv') {
 				const synth = opts.basedOn;
 				if (!synth) {
@@ -312,7 +456,8 @@ export class Flows {
 				}
 			}
 		}
-		for (const name of REQUIRED[kind]) {
+		const orfsDocker = kind === 'pnr' && source.config.physical?.engine === 'orfs' && orfsSetup(tools).mode === 'docker';
+		for (const name of REQUIRED[kind].filter(n => !(orfsDocker && n === 'openroad'))) {
 			if (tools[name].mode === 'unavailable') {
 				throw new UserError(`${name} is unavailable (${tools[name].detail}): ${INSTALL_HINT[name]}.`);
 			}
@@ -325,7 +470,7 @@ export class Flows {
 			throw new UserError(`synthesis.extraCommands: "${blocked[0]}" ${blocked[1]}`);
 		}
 
-		const used = kind === 'sim' ? [tools.iverilog] : kind === 'lint' ? [this.lintTool(source.config, tools), tools.yosys] : kind === 'pnr' ? [tools.openroad, tools.klayout] : [tools.yosys];
+		const used = kind === 'sim' ? [tools.iverilog] : kind === 'lint' ? [this.lintTool(source.config, tools), tools.yosys] : kind === 'pnr' ? [source.config.physical?.engine === 'orfs' ? (orfsDocker ? tools.docker : tools.make) : undefined, tools.openroad, tools.klayout] : kind === 'verify' ? [tools.klayoutApp, tools.magic, tools.netgen] : [tools.yosys];
 		const target = used.filter(t => t && t.mode !== 'unavailable').map(t => `${t!.name} ${t!.mode === 'wasm' ? '(local WebAssembly)' : '(local native)'}`).join(', ');
 		const ctx = store.create(kind, source, {
 			scratch: opts.scratch,
@@ -343,6 +488,8 @@ export class Flows {
 				case 'synth': messages = await this.synthesize(ctx, tools, token); break;
 				case 'equiv': messages = await this.equivalence(ctx, tools, token); break;
 				case 'pnr': messages = await this.placeAndRoute(store, ctx, tools, token, opts.reproduce ? this.pnrOptionsOf(store, opts.reproduce) : opts.pnr ?? {}); break;
+				case 'verify': messages = await this.verify(store, ctx, tools, token); break;
+				case 'formal': messages = await this.formal(ctx, tools, token); break;
 			}
 		} catch (e) {
 			ctx.run.status = e instanceof Cancelled ? 'cancelled' : 'error';
@@ -455,6 +602,13 @@ export class Flows {
 			tops.push('-s', 'silicon_dump');
 			ctx.run.notes.push('Waveform dumping was added automatically (testbench has no $dumpfile/$dumpvars).');
 		}
+		const stimulus = stimulusModule(tb.forces ?? [], tb.clocks ?? []);
+		if (stimulus) {
+			fs.writeFileSync(path.join(ctx.outputsDir, 'silicon_stimulus.v'), stimulus);
+			files.push('../outputs/silicon_stimulus.v');
+			tops.push('-s', 'silicon_stimulus');
+			ctx.run.notes.push(`Waveform edits applied: ${(tb.forces ?? []).length} value change(s), ${(tb.clocks ?? []).length} clock override(s) (testbench.forces / testbench.clocks in silicon.json).`);
+		}
 
 		const compile = await this.step(ctx, tools.iverilog, ['-g2012', '-Wall', '-o', '../outputs/sim.vvp', ...tops, ...incs.map(d => `-I${d}`), ...defineArgs(config), ...files], ctx.inputsDir, 'iverilog.log', token);
 		const messages = parseIverilogLog(compile.output);
@@ -480,7 +634,11 @@ export class Flows {
 
 		const wave = listFiles(ctx.outputsDir).find(f => /\.(vcd|fst)$/i.test(f));
 		const finish = /\$finish called at (\d+) \(([a-z]+)\)/.exec(sim.output);
-		ctx.run.metrics = { waveform: wave ? `outputs/${wave}` : undefined, endTime: finish ? `${finish[1]} ${finish[2]}` : undefined, exitCode: sim.exitCode };
+		const lines = simulationOutput(sim.output);
+		fs.writeFileSync(path.join(ctx.outputsDir, 'console.txt'), lines.join('\n') + (lines.length ? '\n' : ''));
+		const expectedFile = tb.expectedOutput ? expandEntries(ctx.inputsDir, [tb.expectedOutput]).files[0] : undefined;
+		const golden = expectedFile ? compareGolden(expectedFile, fs.readFileSync(path.join(ctx.inputsDir, expectedFile), 'utf8'), lines) : undefined;
+		ctx.run.metrics = { waveform: wave ? `outputs/${wave}` : undefined, endTime: finish ? `${finish[1]} ${finish[2]}` : undefined, exitCode: sim.exitCode, outputLines: lines.length, golden };
 
 		const failLine = failureLine(sim.output);
 		const runtimeError = messages.find(m => m.severity === 'error' && m.tool === 'vvp');
@@ -490,12 +648,19 @@ export class Flows {
 		} else if (sim.exitCode !== 0 || runtimeError || failLine) {
 			ctx.run.status = 'failed';
 			ctx.run.summary = `Testbench failed: ${(failLine ?? runtimeError?.message ?? `vvp exited with code ${sim.exitCode}`).trim()}`;
+		} else if (golden && !golden.matched) {
+			const d = golden.firstDifference!;
+			ctx.run.status = 'failed';
+			ctx.run.summary = `Output differs from ${golden.file} at line ${d.line}: expected "${d.expected}", got "${d.actual}"`;
+		} else if (golden) {
+			ctx.run.status = 'passed';
+			ctx.run.summary = `Output matches ${golden.file} (${golden.expected} line${golden.expected === 1 ? '' : 's'})`;
 		} else if (/\bPASS(ED)?\b/i.test(sim.output)) {
 			ctx.run.status = 'passed';
 			ctx.run.summary = 'Testbench reported PASS (a passing simulation is not proof of full functional correctness)';
 		} else {
 			ctx.run.status = 'inconclusive';
-			ctx.run.summary = 'Simulation finished without a PASS/FAIL verdict from the testbench';
+			ctx.run.summary = 'Simulation finished without a PASS/FAIL verdict from the testbench (set testbench.expectedOutput to check its output)';
 		}
 		if (!wave) {
 			ctx.run.notes.push('No waveform file was produced.');
@@ -512,6 +677,7 @@ export class Flows {
 		const flags = `${syn.flatten !== false ? ' -flatten' : ''}${syn.abc === false ? ' -noabc' : ''}`;
 		const platform = config.physical?.platform ? this.snapshotPlatform(config.physical.platform) : undefined;
 		const clock = sdcClock(ctx.inputsDir, config);
+		const delayTarget = syn.abcGoal === 'area' ? undefined : clock.periodPs;
 		if (platform && clock.hasClock && clock.periodPs === undefined) {
 			ctx.run.notes.push('The clock period in the SDC could not be read (e.g. -period [expr ...]); ABC ran without a delay target.');
 		}
@@ -525,7 +691,7 @@ export class Flows {
 				top: config.top,
 				platform,
 				flatten: syn.flatten !== false,
-				clockPeriodPs: clock.periodPs,
+				clockPeriodPs: delayTarget,
 				outDir: 'outputs',
 				cwd: ctx.dir,
 			}),
@@ -541,10 +707,11 @@ export class Flows {
 			`synth -top ${config.top}${flags} -nofsm`,
 			'opt_clean -purge',
 			'tee -q -o outputs/generic_stat.json stat -json',
+			'write_json outputs/generic.json',
 			...(lib ? [
 				`read_liberty -lib ${quote(lib)}`,
 				`dfflibmap -liberty ${quote(lib)}`,
-				`abc -liberty ${quote(lib)}`,
+				`abc -liberty ${quote(lib)}${delayTarget ? ` -D ${delayTarget}` : ''}`,
 				'opt_clean -purge',
 				`tee -q -o outputs/mapped_stat.json stat -json -liberty ${quote(lib)}`,
 			] : []),
@@ -570,12 +737,142 @@ export class Flows {
 		const mapped = lib ? statTotals(readJson(path.join(ctx.outputsDir, 'mapped_stat.json'))) : undefined;
 		const rtlStat = statTotals(readJson(path.join(ctx.outputsDir, 'rtl_stat.json')));
 		const libName = platform ? `${platform.name} ${path.basename(lib ?? '')}` : syn.liberty;
-		ctx.run.metrics = { generic, mapped, rtl: rtlStat, liberty: libName, platform: platform?.name, pdk: platform ? { name: platform.name, source: 'OpenROAD-flow-scripts platform' } : config.pdk, flatten: syn.flatten !== false, abc: syn.abc !== false };
+		ctx.run.metrics = { generic, mapped, rtl: rtlStat, liberty: libName, platform: platform?.name, pdk: platform ? { name: platform.name, source: 'OpenROAD-flow-scripts platform' } : config.pdk, flatten: syn.flatten !== false, abc: syn.abc !== false, abcGoal: syn.abcGoal ?? 'timing', abcDelayTargetPs: lib || platform ? delayTarget : undefined };
 		ctx.run.status = 'passed';
 		const { warnings } = counts(messages);
 		ctx.run.summary = mapped
 			? `${mapped.cells} cells, area ${mapped.area?.toFixed(2)} (${path.basename(libName ?? '')}), ${warnings} warning${warnings === 1 ? '' : 's'}`
 			: `${generic?.cells ?? '?'} generic gates (no liberty: standard-cell area not computed), ${warnings} warning${warnings === 1 ? '' : 's'}`;
+		if (platform && clock.hasClock) {
+			await this.synthSta(ctx, tools, token);
+		}
+		return messages;
+	}
+
+	/**
+	 * Post-synthesis STA (flow/sta_synth.tcl): netlist + liberty + SDC, ideal clocks, no wires. Optional: it never fails
+	 * synthesis; problems become a run note. Results: outputs/sta/{timing_paths.json, sta.metrics.json, sta.rpt}.
+	 */
+	private async synthSta(ctx: RunContext, tools: Record<ToolName, ToolInfo>, token: vscode.CancellationToken): Promise<void> {
+		const { config } = ctx.source;
+		if (tools.openroad.mode !== 'native') {
+			ctx.run.notes.push('Post-synthesis timing skipped: OpenROAD is not installed.');
+			return;
+		}
+		const staDir = path.join(ctx.outputsDir, 'sta');
+		fs.mkdirSync(staDir, { recursive: true });
+		const cfg: [string, unknown][] = [
+			['platform_tcl', path.join(this.platform(config.physical!.platform).dir, 'platform.tcl')],
+			['design', config.top],
+			['netlist', path.join(ctx.outputsDir, 'netlist.v')],
+			['sdc', expandEntries(ctx.inputsDir, config.constraints).files.map(f => path.join(ctx.inputsDir, f))],
+			['out_dir', staDir],
+			['report_dir', staDir],
+			['image_dir', staDir],
+		];
+		try {
+			const configTcl = path.join(staDir, 'config.tcl');
+			fs.writeFileSync(configTcl, `# Generated by Silicon Studio for run ${ctx.run.id}\n${cfg.map(([k, v]) => `set ::cfg(${k}) ${tcl(v)}`).join('\n')}\n`);
+			const r = await this.step(ctx, tools.openroad, ['-no_init', '-no_splash', '-exit', path.join(this.host.extensionPath, 'flow', 'sta_synth.tcl')], ctx.dir, 'sta.log', token, 120_000, { SILICON_CONFIG: configTcl });
+			const metrics = readJson(path.join(staDir, 'sta.metrics.json'));
+			if (r.exitCode !== 0 || !metrics) {
+				const error = parseOpenroadLog(r.output).find(m => m.severity === 'error')?.message.split('\n')[0];
+				ctx.run.notes.push(`Post-synthesis timing failed${error ? `: ${error}` : ''} (see logs/sta.log). Synthesis itself passed.`);
+				return;
+			}
+			ctx.run.metrics!.sta = metrics;
+			if (typeof metrics.setup_ws_ns === 'number') {
+				ctx.run.summary += `, setup slack ${metrics.setup_ws_ns.toFixed(3)} ns (ideal clocks)`;
+			}
+		} catch (e) {
+			if (e instanceof Cancelled) {
+				throw e;
+			}
+			ctx.run.notes.push(`Post-synthesis timing skipped: ${e.message}`);
+		}
+	}
+
+	/**
+	 * Formal verification (src/formal.ts): yosys sat proves the design's assert()s under its assume()s, by k-induction
+	 * (prove) or for a bounded number of cycles (bmc). After a failure a second, bounded pass over the counterexample's
+	 * length names the assertions' check signals, so the failing assertion and cycle are known and visible in cex.vcd.
+	 */
+	private async formal(ctx: RunContext, tools: Record<ToolName, ToolInfo>, token: vscode.CancellationToken): Promise<ToolMessage[]> {
+		const { config } = ctx.source;
+		const f = config.formal ?? {};
+		const rtl = rtlSources(ctx.inputsDir, config);
+		const props = formalSources(ctx.inputsDir, config).filter(p => !rtl.includes(p));
+		const files = [...rtl, ...props];
+		const mode = f.mode ?? 'prove';
+		const depth = f.depth ?? FORMAL_DEPTH;
+		const top = f.top ?? config.top;
+		const o: FormalScriptOptions = {
+			top,
+			files: files.map(p => `inputs/${p}`),
+			incs: includeDirs(config, files).map(d => `inputs/${d}`),
+			defines: [...defineArgs(config), ...(f.defines ?? []).map(d => `-D${d}`)],
+			params: top === config.top ? config.parameters : undefined,
+			mode,
+			depth,
+			vcd: 'outputs/cex.vcd',
+		};
+		fs.writeFileSync(path.join(ctx.outputsDir, 'formal.ys'), formalScript(o).join('\n') + '\n');
+		const r = await this.step(ctx, tools.yosys, ['-s', 'outputs/formal.ys'], ctx.dir, 'yosys.log', token);
+		const messages = parseYosysLog(r.output);
+		const result = parseFormalLog(r.output, mode, depth);
+		const formal: Record<string, unknown> = { result: result.outcome, mode, depth, top, steps: result.steps, assertions: result.asserts.length, failed: [] };
+		ctx.run.metrics = { formal };
+		if (r.exitCode !== 0 || result.outcome === 'error') {
+			if (!messages.some(m => m.severity === 'error')) {
+				messages.push({ tool: 'yosys', severity: 'error', message: `yosys exited with code ${r.exitCode}` });
+			}
+			ctx.run.status = 'failed';
+			ctx.run.summary = `Formal check could not run: ${messages.find(m => m.severity === 'error')!.message.split('\n')[0]}`;
+			formal.result = 'error';
+			return messages;
+		}
+		const cycles = (n: number) => `${n} cycle${n === 1 ? '' : 's'}`;
+		if (result.outcome === 'none') {
+			ctx.run.status = 'inconclusive';
+			ctx.run.summary = `No assertions found in ${top}: add assert() properties inside \`ifdef FORMAL, or ask Flip with /assert`;
+		} else if (result.outcome === 'proven') {
+			ctx.run.status = 'passed';
+			ctx.run.summary = `${result.asserts.length} assertion${result.asserts.length === 1 ? '' : 's'} proven by induction (k=${result.steps})`;
+		} else if (result.outcome === 'bounded') {
+			ctx.run.status = mode === 'bmc' ? 'passed' : 'inconclusive';
+			ctx.run.summary = mode === 'bmc'
+				? `No counterexample in ${cycles(depth)} (bounded check)`
+				: `No counterexample in ${cycles(depth)} — not proven (induction did not close: raise formal.depth or add invariant assertions)`;
+		} else {
+			// Second pass: name the check signals and find the failing assertion(s) and cycle.
+			const vcd = path.join(ctx.outputsDir, 'cex.vcd');
+			fs.rmSync(vcd, { force: true });
+			fs.writeFileSync(path.join(ctx.outputsDir, 'cex.ys'), cexScript(o, result.asserts, result.steps ?? depth).join('\n') + '\n');
+			const r2 = await this.step(ctx, tools.yosys, ['-s', 'outputs/cex.ys'], ctx.dir, 'cex.log', token);
+			const where = failingAsserts(r2.output, result.asserts);
+			const step = where.step ?? result.steps;
+			const failed = where.failed.map(i => {
+				const a = result.asserts[i];
+				const file = a.file?.replace(/^inputs\//, '');
+				const abs = file && path.join(ctx.inputsDir, file);
+				const expr = abs && a.line && fs.existsSync(abs) ? assertExpr(fs.readFileSync(abs, 'utf8'), a.line) : undefined;
+				return { file, line: a.line, expr };
+			}).sort((a, b) => (a.file ?? '').localeCompare(b.file ?? '') || (a.line ?? 0) - (b.line ?? 0));
+			formal.failed = failed;
+			formal.steps = step;
+			if (fs.existsSync(vcd)) {
+				fs.writeFileSync(vcd, fixCexVcd(fs.readFileSync(vcd, 'utf8')));
+				formal.cex = 'outputs/cex.vcd';
+				// The waveform viewer opens a run's metrics.waveform.
+				ctx.run.metrics.waveform = 'outputs/cex.vcd';
+			}
+			for (const x of failed) {
+				messages.push({ tool: 'yosys', severity: 'error', message: `Assertion failed at cycle ${step}${x.expr ? `: ${x.expr}` : ''} (formal counterexample: outputs/cex.vcd)`, file: x.file && `inputs/${x.file}`, line: x.line });
+			}
+			const first = failed[0];
+			ctx.run.status = 'failed';
+			ctx.run.summary = `Assertion failed at cycle ${step}${first?.file ? ` (${path.posix.basename(first.file)}:${first.line})` : ''}${failed.length > 1 ? ` and ${failed.length - 1} more` : ''}`;
+		}
 		return messages;
 	}
 
@@ -735,8 +1032,29 @@ export class Flows {
 	}
 
 	private pnrOptionsOf(store: RunStore, run: RunRecord): PnrOptions {
-		const o = (run.metrics?.pnr ?? {}) as { stopAfter?: PnrStage; fromStage?: PnrStage; fromRun?: string; scenario?: string };
-		return { stopAfter: o.stopAfter, fromStage: o.fromStage, fromRun: o.fromRun ? store.get(o.fromRun) : undefined, scenario: o.scenario };
+		const o = (run.metrics?.pnr ?? {}) as { stopAfter?: PnrStage; fromStage?: PnrStage; fromRun?: string; scenario?: string; vcdScope?: string; vcdRun?: string };
+		return { stopAfter: o.stopAfter, fromStage: o.fromStage, fromRun: o.fromRun ? store.get(o.fromRun) : undefined, scenario: o.scenario, vcdScope: o.vcdScope, vcdRun: o.vcdRun };
+	}
+
+	/** The latest simulation VCD and the design's instance path in it, for activity-based signoff power. */
+	private activity(store: RunStore): { vcd: string; scope: string; run: string } | undefined {
+		const config = store.project.config;
+		if (config.physical?.vcdPower === false || !config.testbench) {
+			return undefined;
+		}
+		const sim = store.latest('sim', r => /\.vcd$/i.test(String(r.metrics?.waveform ?? '')) && r.status !== 'error' && r.status !== 'cancelled');
+		const vcd = sim && path.join(store.runDir(sim.id), String(sim.metrics!.waveform));
+		if (!sim || !vcd || !fs.existsSync(vcd) || fs.statSync(vcd).size > MAX_ACTIVITY_BYTES) {
+			return undefined;
+		}
+		let scope = config.physical?.vcdScope;
+		if (!scope) {
+			const inputs = path.join(store.runDir(sim.id), 'inputs');
+			const tbTop = sim.inputs.length ? store.sourceOf(sim).config.testbench?.top : undefined;
+			const instance = testbenchSources(inputs, store.sourceOf(sim).config).map(f => instanceOf(config.top, fs.readFileSync(path.join(inputs, f), 'utf8'))).find(Boolean);
+			scope = tbTop && instance ? `${tbTop}/${instance}` : undefined;
+		}
+		return scope ? { vcd, scope, run: sim.id } : undefined;
 	}
 
 	/** Netlist -> GDSII with OpenROAD (stage scripts in <extension>/flow) and a KLayout DEF + cell GDS merge. */
@@ -801,6 +1119,9 @@ export class Flows {
 			['min_routing_layer', p.minRoutingLayer ?? ''],
 			['max_routing_layer', p.maxRoutingLayer ?? ''],
 			['drt_iterations', ''],
+			['vcd', o.vcdScope && fs.existsSync(path.join(ctx.inputsDir, ACTIVITY_INPUT)) ? path.join(ctx.inputsDir, ACTIVITY_INPUT) : ''],
+			['vcd_scope', o.vcdScope ?? ''],
+			['ir_drop', p.irDrop === false ? 0 : 1],
 		];
 		const configTcl = path.join(outDir, 'config.tcl');
 		fs.writeFileSync(configTcl, `# Generated by Silicon Studio for run ${ctx.run.id}\n${cfg.map(([k, v]) => `set ::cfg(${k}) ${tcl(v)}`).join('\n')}\n`);
@@ -810,7 +1131,7 @@ export class Flows {
 			physicalDigest: settings,
 			scenario: fp.scenario,
 			floorplan: fp,
-			pnr: { stopAfter: o.stopAfter, fromStage: o.fromStage, fromRun: o.fromRun?.id, scenario: o.scenario },
+			pnr: { stopAfter: o.stopAfter, fromStage: o.fromStage, fromRun: o.fromRun?.id, scenario: o.scenario, vcdScope: o.vcdScope, vcdRun: o.vcdRun },
 			stages: {} as Record<string, unknown>,
 		};
 		const stages = ctx.run.metrics.stages as Record<string, unknown>;
@@ -821,7 +1142,20 @@ export class Flows {
 		const messages: ToolMessage[] = [];
 		const timeout = vscode.workspace.getConfiguration('siliconStudio').get<number>('physical.stageTimeoutSeconds', 3600) * 1000;
 		const env = { SILICON_CONFIG: configTcl, QT_QPA_PLATFORM: 'offscreen' };
-		for (const stage of PNR_STAGES.slice(from, to + 1)) {
+		// OpenROAD-flow-scripts implements floorplan .. route when it is selected (or, with "auto", installed); the signoff
+		// stage (OpenRCX, OpenSTA, PDNSim) is always Silicon Studio's finish.tcl, so both engines report the same analyses.
+		// Re-running from a stage continues ORFS checkpoints with the built-in stage scripts.
+		const engine = p.engine ?? 'auto';
+		const orfs = from === 0 && (engine === 'orfs' || (engine === 'auto' && orfsSetup(tools).ok));
+		const orfsLast = orfs ? Math.min(to, PNR_STAGES.indexOf('route')) : -1;
+		ctx.run.metrics.engine = orfs ? 'orfs' : 'builtin';
+		if (orfs && !await this.orfsStages(ctx, tools, token, { platform, fp, from, to: orfsLast, outDir, reportDir, imageDir, threads, timeout, stages, messages })) {
+			return messages;
+		}
+		if (engine === 'orfs' && from > 0) {
+			ctx.run.notes.push(`Re-run from ${PNR_STAGES[from]}: the remaining stages ran with the built-in OpenROAD scripts on the previous run's checkpoints.`);
+		}
+		for (const stage of PNR_STAGES.slice(orfs ? orfsLast + 1 : from, to + 1)) {
 			const r = await this.step(ctx, tools.openroad, ['-no_init', '-no_splash', '-threads', String(threads), '-exit', path.join(this.host.extensionPath, 'flow', `${stage}.tcl`)], ctx.dir, `pnr-${stage}.log`, token, timeout, env);
 			const stageMessages = parseOpenroadLog(r.output);
 			messages.push(...stageMessages);
@@ -839,11 +1173,11 @@ export class Flows {
 			if (tools.klayout.mode === 'unavailable') {
 				ctx.run.notes.push(`GDSII not written: ${tools.klayout.detail} (${INSTALL_HINT.klayout}).`);
 			} else {
-				const r = await this.step(ctx, tools.klayout, [path.join(this.host.extensionPath, 'flow', 'def2gds.py'), '--platform-tcl-json', path.join(platform.dir, 'platform.json'), '--def', path.join(outDir, '6_final.def'), '--out', path.join(outDir, '6_final.gds'), '--top', config.top], ctx.dir, 'gds-merge.log', token, timeout);
+				const r = await this.step(ctx, tools.klayout, [path.join(this.host.extensionPath, 'flow', 'def2gds.py'), '--platform-tcl-json', path.join(platform.dir, 'platform.json'), '--def', path.join(outDir, '6_final.def'), '--out', path.join(outDir, '6_final.gds'), '--oas', path.join(outDir, '6_final.oas'), '--top', config.top], ctx.dir, 'gds-merge.log', token, timeout);
 				if (r.exitCode !== 0) {
 					messages.push({ tool: 'klayout', severity: 'error', message: `GDS merge failed: ${r.output.trim().split('\n').slice(-1)[0] ?? ''}` });
 				}
-				stages.gds = { status: r.exitCode === 0 && fs.existsSync(path.join(outDir, '6_final.gds')) ? 'passed' : 'failed' };
+				stages.gds = { status: r.exitCode === 0 && fs.existsSync(path.join(outDir, '6_final.gds')) ? 'passed' : 'failed', oasis: fs.existsSync(path.join(outDir, '6_final.oas')) ? 1 : 0 };
 			}
 		}
 
@@ -883,7 +1217,247 @@ export class Flows {
 			ctx.run.status = 'passed';
 			ctx.run.summary = parts.join(' · ');
 		}
-		ctx.run.notes.push('A generated GDSII is not manufacturing-ready: no foundry signoff (DRC/LVS/antenna/density) was performed.');
+		if (o.vcdScope && finished) {
+			ctx.run.notes.push(`Signoff power also uses the switching activity of simulation run ${o.vcdRun} (instance ${o.vcdScope}).`);
+		}
+		ctx.run.notes.push('A generated GDSII is not manufacturing-ready: run Physical Verification (DRC/LVS) and a foundry signoff before tape-out.');
+		return messages;
+	}
+
+	/**
+	 * Runs stages from..to with OpenROAD-flow-scripts (make targets of ORFS_STAGE_TARGETS) on the synthesized netlist and imports
+	 * its checkpoints, metrics and reports under Silicon Studio's names. False when a stage failed (status and summary are set).
+	 */
+	private async orfsStages(ctx: RunContext, tools: Record<ToolName, ToolInfo>, token: vscode.CancellationToken, o: {
+		platform: PlatformInfo; fp: FloorplanSettings; from: number; to: number; outDir: string; reportDir: string; imageDir: string;
+		threads: number; timeout: number; stages: Record<string, unknown>; messages: ToolMessage[];
+	}): Promise<boolean> {
+		const { config } = ctx.source;
+		const p = config.physical!;
+		const setup = orfsSetup(tools);
+		if (!setup.ok) {
+			throw new UserError(`OpenROAD-flow-scripts cannot run: ${setup.detail}. Set physical.engine to "auto" or "builtin", or see process-setup.md.`);
+		}
+		ctx.run.metrics!.orfs = { mode: setup.mode, flowDir: setup.flowDir, version: setup.version, image: setup.mode === 'docker' ? setup.image : undefined };
+		// make splits values at whitespace and ORFS resolves real paths, so a project folder with a space cannot be its
+		// WORK_HOME: ORFS works in a temporary folder; checkpoints, metrics, logs and reports are imported from there.
+		const work = fs.mkdtempSync(path.join(os.tmpdir(), 'silicon-orfs-'));
+		const keep = path.join(o.outDir, 'orfs');
+		fs.mkdirSync(keep, { recursive: true });
+		try {
+			const sdcs = expandEntries(ctx.inputsDir, config.constraints).files;
+			fs.writeFileSync(path.join(work, 'constraints.sdc'), sdcs.map(f => fs.readFileSync(path.join(ctx.inputsDir, f), 'utf8')).join('\n'));
+			fs.copyFileSync(path.join(ctx.inputsDir, NETLIST_INPUT), path.join(work, 'netlist.v'));
+			// The platform's power grid (ORFS's own nangate45 strap pitches do not fit small cores).
+			fs.copyFileSync(o.platform.pdnTcl, path.join(work, 'pdn.tcl'));
+			let mk: string;
+			try {
+				mk = orfsConfigMk({
+					design: config.top, platform: o.platform.name, netlist: path.join(work, 'netlist.v'), sdc: [path.join(work, 'constraints.sdc')], floorplan: o.fp,
+					minRoutingLayer: p.minRoutingLayer, maxRoutingLayer: p.maxRoutingLayer, extra: { PDN_TCL: path.join(work, 'pdn.tcl') },
+				});
+			} catch (e) {
+				throw new UserError(e.message);
+			}
+			fs.writeFileSync(path.join(work, 'config.mk'), mk);
+			fs.writeFileSync(path.join(keep, 'config.mk'), mk);
+			const local = setup.mode === 'local';
+			const native = (t: ToolInfo) => t.mode === 'native' ? t.command : undefined;
+			for (const stage of PNR_STAGES.slice(o.from, o.to + 1)) {
+				const plan = orfsPlan({
+					flowDir: setup.flowDir, mode: setup.mode, image: setup.image, makeCommand: local ? tools.make.command : undefined,
+					workDir: path.join(work, 'work'), configMkPath: path.join(work, 'config.mk'), targets: ORFS_STAGE_TARGETS[stage], threads: o.threads,
+					openroad: local ? native(tools.openroad) : undefined, yosys: local ? native(tools.yosys) : undefined,
+					klayout: local ? native(tools.klayoutApp) : undefined, python: local ? native(tools.klayout) : undefined,
+				});
+				fs.mkdirSync(plan.workDir, { recursive: true });
+				const r = await this.step(ctx, local ? tools.make : tools.docker, plan.args, plan.cwd, `orfs-${stage}.log`, token, o.timeout, plan.env);
+				const stageMessages = parseOpenroadLog(r.output);
+				o.messages.push(...stageMessages);
+				const imported = importOrfsResults({ workDir: plan.workDir, platform: o.platform.name, design: config.top, outDir: o.outDir, reportDir: o.reportDir });
+				o.stages[stage] = { status: r.exitCode === 0 && imported.stages[stage] ? 'passed' : 'failed', ...imported.stages[stage] };
+				if (r.timedOut || r.exitCode !== 0 || !imported.stages[stage]) {
+					ctx.run.status = r.timedOut ? 'error' : 'failed';
+					const first = stageMessages.find(m => m.severity === 'error')?.message ?? (r.timedOut ? `timed out after ${o.timeout / 1000}s` : `make exited with code ${r.exitCode}`);
+					ctx.run.summary = `${stage} failed (OpenROAD-flow-scripts): ${first.split('\n')[0]}`;
+					return false;
+				}
+			}
+		} finally {
+			// ORFS step logs are provenance; its results are already imported as checkpoints.
+			for (const sub of ['logs', 'reports']) {
+				const from = path.join(work, 'work', sub);
+				if (fs.existsSync(from)) {
+					fs.cpSync(from, path.join(keep, sub), { recursive: true });
+				}
+			}
+			fs.rmSync(work, { recursive: true, force: true });
+		}
+		// ORFS saves no images without a usable Qt GUI: snapshot the checkpoints with OpenROAD's web renderer.
+		if (tools.openroad.mode === 'native') {
+			for (const stage of (['floorplan', 'place', 'route'] as PnrStage[]).filter(st => fs.existsSync(path.join(o.outDir, PNR_CHECKPOINT[st])))) {
+				const script = path.join(o.outDir, 'orfs', `image_${stage}.tcl`);
+				fs.writeFileSync(script, `read_db {${path.join(o.outDir, PNR_CHECKPOINT[stage])}}\nsave_image -web -width 1600 {${path.join(o.imageDir, `${stage}.png`)}}\n`);
+				await this.step(ctx, tools.openroad, ['-no_init', '-no_splash', '-exit', script], ctx.dir, `orfs-image-${stage}.log`, token, o.timeout);
+			}
+		}
+		ctx.run.notes.push(`Floorplan to routing ran in OpenROAD-flow-scripts (${setup.mode}${setup.version ? `, commit ${setup.version.slice(0, 7)}` : ''}); its own reports are in outputs/pnr/reports/orfs_*.`);
+		return true;
+	}
+
+	/** Inputs of physical verification: a finished place-and-route run's GDSII, database and netlist, with the current silicon.json. */
+	private verifySource(store: RunStore, pnr: RunRecord | undefined): RunSource {
+		const dir = pnr && path.join(store.runDir(pnr.id), PNR_DIR);
+		if (!pnr || !dir || !fs.existsSync(path.join(dir, '6_final.gds'))) {
+			throw new UserError('Physical verification checks the GDSII of a finished place-and-route run: run place and route through signoff first.');
+		}
+		return {
+			root: store.project.root,
+			config: store.project.config,
+			files: [CONFIG_FILE],
+			extra: ['6_final.gds', '6_final.odb', '6_final.v'].filter(f => fs.existsSync(path.join(dir, f))).map(f => ({ from: path.join(dir, f), to: `${PNR_INPUT}/${f}` })),
+		};
+	}
+
+	/**
+	 * Physical verification (PRD 6.2 stage 9) of the routed GDSII: the platform's KLayout DRC/LVS decks, and Magic DRC +
+	 * extraction with Netgen LVS for sky130 when Magic, Netgen and the sky130A PDK are installed.
+	 */
+	private async verify(_store: RunStore, ctx: RunContext, tools: Record<ToolName, ToolInfo>, token: vscode.CancellationToken): Promise<ToolMessage[]> {
+		const { config } = ctx.source;
+		const platform = this.platform(config.physical!.platform);
+		const v = config.verification ?? {};
+		const engine = v.engine ?? 'auto';
+		const top = config.top;
+		const input = (f: string) => path.join(ctx.inputsDir, PNR_INPUT, f);
+		const gds = input('6_final.gds');
+		const out = (f: string) => path.join(ctx.outputsDir, f);
+		const checks: VerifyResult[] = [];
+		const messages: ToolMessage[] = [];
+		const klayout = engine !== 'magic';
+		const magic = engine !== 'klayout' && platform.name.startsWith('sky130');
+		const timeout = vscode.workspace.getConfiguration('siliconStudio').get<number>('physical.stageTimeoutSeconds', 3600) * 1000;
+		const unavailable = (name: string, engineName: string, why: string) => checks.push({ name, engine: engineName, status: 'unavailable', summary: why });
+
+		// Reference netlist for LVS: OpenROAD writes the routed design as CDL; the platform CDL holds the cell subcircuits.
+		let cdl: string | undefined;
+		const needCdl = v.lvs !== false && !!platform.cdl && fs.existsSync(input('6_final.odb'));
+		if (needCdl && tools.openroad.mode === 'native' && ((klayout && tools.klayoutApp.mode === 'native' && platform.lvsDeck) || (magic && tools.netgen.mode === 'native'))) {
+			fs.writeFileSync(out('write_cdl.tcl'), `read_db {${input('6_final.odb')}}\nwrite_cdl -masters {${platform.cdl}} -include_fillers {${out('design.cdl')}}\n`);
+			const r = await this.step(ctx, tools.openroad, ['-no_init', '-no_splash', '-exit', out('write_cdl.tcl')], ctx.dir, 'write-cdl.log', token, timeout);
+			if (r.exitCode === 0 && fs.existsSync(out('design.cdl'))) {
+				cdl = out('design.cdl');
+				fs.writeFileSync(out('lvs_reference.cdl'), fs.readFileSync(platform.cdl, 'utf8') + '\n' + fs.readFileSync(cdl, 'utf8'));
+			} else {
+				messages.push({ tool: 'openroad', severity: 'error', message: 'write_cdl failed: no reference netlist for LVS (see logs/write-cdl.log)' });
+			}
+		}
+
+		if (klayout) {
+			const deckName = (f: string) => `KLayout (${path.basename(f)})`;
+			if (v.drc === false) {
+				// not requested
+			} else if (!platform.drcDeck) {
+				unavailable('DRC', 'KLayout', `the ${platform.name} platform has no KLayout DRC deck`);
+			} else if (tools.klayoutApp.mode !== 'native') {
+				unavailable('DRC', deckName(platform.drcDeck), `the KLayout executable is not installed (${INSTALL_HINT.klayoutApp})`);
+			} else {
+				const r = await this.step(ctx, tools.klayoutApp, ['-b', '-r', platform.drcDeck, '-rd', `in_gds=${gds}`, '-rd', `report_file=${out('drc.lyrdb')}`], ctx.dir, 'klayout-drc.log', token, timeout);
+				const db = readText(out('drc.lyrdb'));
+				if (r.exitCode !== 0 || db === undefined) {
+					checks.push({ name: 'DRC', engine: deckName(platform.drcDeck), status: 'error', summary: `KLayout DRC did not finish (exit ${r.exitCode}; see logs/klayout-drc.log)` });
+				} else {
+					const { total, details } = parseLyrdb(db);
+					checks.push({ name: 'DRC', engine: deckName(platform.drcDeck), status: total ? 'failed' : 'passed', summary: total ? `${total} violation${total === 1 ? '' : 's'} in ${details.length} rule${details.length === 1 ? '' : 's'}` : `clean: 0 violations (${parseLyrdbRules(db)} rules checked)`, details, report: out('drc.lyrdb') });
+				}
+			}
+			if (v.lvs === false) {
+				// not requested
+			} else if (!platform.lvsDeck || !platform.cdl) {
+				unavailable('LVS', 'KLayout', `the ${platform.name} platform has no KLayout LVS deck${magic ? '' : ' (sky130hd has one)'}`);
+			} else if (tools.klayoutApp.mode !== 'native') {
+				unavailable('LVS', deckName(platform.lvsDeck), `the KLayout executable is not installed (${INSTALL_HINT.klayoutApp})`);
+			} else if (!cdl) {
+				checks.push({ name: 'LVS', engine: deckName(platform.lvsDeck), status: 'error', summary: 'no reference netlist (OpenROAD write_cdl failed)' });
+			} else {
+				const r = await this.step(ctx, tools.klayoutApp, ['-b', '-r', platform.lvsDeck, '-rd', `in_gds=${gds}`, '-rd', `cdl_file=${out('lvs_reference.cdl')}`, '-rd', `report_file=${out('lvs.lvsdb')}`, '-rd', `target_netlist=${out('extracted.cir')}`, '-rd', `top_cell=${top}`], ctx.dir, 'klayout-lvs.log', token, timeout);
+				// The deck exits 0 either way; its log says whether the netlists match.
+				const match = /Netlists match/.test(r.output) && !/Netlists don't match/.test(r.output);
+				checks.push({ name: 'LVS', engine: deckName(platform.lvsDeck), status: r.exitCode !== 0 ? 'error' : match ? 'passed' : 'failed', summary: r.exitCode !== 0 ? `KLayout LVS did not finish (exit ${r.exitCode})` : match ? 'layout matches the routed netlist' : 'layout and netlist differ (see the .lvsdb report in KLayout)', report: fs.existsSync(out('lvs.lvsdb')) ? out('lvs.lvsdb') : undefined });
+			}
+		}
+
+		if (magic) {
+			const pdk = sky130Pdk();
+			const missing = [tools.magic.mode !== 'native' && 'Magic', tools.netgen.mode !== 'native' && v.lvs !== false && 'Netgen', !pdk && 'the sky130A PDK (siliconStudio.pdk.root)'].filter(Boolean);
+			if (missing.length && (tools.magic.mode !== 'native' || !pdk)) {
+				if (v.drc !== false) {
+					unavailable('DRC', 'Magic + sky130A', `needs ${missing.join(', ')} (see process-setup.md)`);
+				}
+				if (v.lvs !== false) {
+					unavailable('LVS', 'Magic + Netgen', `needs ${missing.join(', ')} (see process-setup.md)`);
+				}
+			} else {
+				const env = { PDK_ROOT: pdk!.root };
+				fs.writeFileSync(out('magic.tcl'), [
+					`gds read {${gds}}`,
+					`load ${top}`,
+					'select top cell',
+					...(v.drc !== false ? ['drc style drc(full)', 'drc check', 'drc catchup', 'puts "DRCCOUNT=[drc list count total]"', 'foreach {why boxes} [drc listall why] { puts "DRCWHY\t[llength $boxes]\t$why" }'] : []),
+					...(v.lvs !== false ? ['extract all', 'ext2spice lvs', `ext2spice -o {${out('layout.spice')}}`] : []),
+					'quit -noprompt',
+				].join('\n') + '\n');
+				const r = await this.step(ctx, tools.magic, ['-dnull', '-noconsole', '-rcfile', pdk!.magicrc, out('magic.tcl')], ctx.outputsDir, 'magic.log', token, timeout, env);
+				if (v.drc !== false) {
+					const count = /DRCCOUNT=(\d+)/.exec(r.output);
+					const details = [...r.output.matchAll(/^DRCWHY\t(\d+)\t(.*)$/gm)].map(m => ({ rule: m[2], count: +m[1] }));
+					checks.push(count
+						? { name: 'DRC', engine: 'Magic + sky130A drc(full)', status: +count[1] ? 'failed' : 'passed', summary: +count[1] ? `${count[1]} violation${count[1] === '1' ? '' : 's'}` : 'clean: 0 violations', details, report: path.join(ctx.logsDir, 'magic.log') }
+						: { name: 'DRC', engine: 'Magic + sky130A', status: 'error', summary: `Magic did not finish (exit ${r.exitCode}; see logs/magic.log)` });
+				}
+				if (v.lvs !== false) {
+					if (tools.netgen.mode !== 'native') {
+						unavailable('LVS', 'Netgen', `Netgen is not installed (${INSTALL_HINT.netgen})`);
+					} else if (!cdl || !fs.existsSync(out('layout.spice'))) {
+						checks.push({ name: 'LVS', engine: 'Magic + Netgen', status: 'error', summary: !cdl ? 'no reference netlist (OpenROAD write_cdl failed)' : 'Magic extraction wrote no netlist (see logs/magic.log)' });
+					} else {
+						fs.writeFileSync(out('netgen.tcl'), [
+							`set layout [readnet spice {${out('layout.spice')}}]`,
+							`set reference [readnet spice {${pdk!.cellSpice}}]`,
+							`readnet spice {${cdl}} $reference`,
+							`lvs "$layout ${top}" "$reference ${top}" {${pdk!.netgenSetup}} {${out('netgen_lvs.out')}} -json`,
+						].join('\n') + '\n');
+						const n = await this.step(ctx, tools.netgen, ['-batch', 'source', out('netgen.tcl')], ctx.outputsDir, 'netgen.log', token, timeout, env);
+						const report = readText(out('netgen_lvs.out')) ?? '';
+						const match = /Circuits match uniquely/.test(n.output + report) && !/Netlists do not match|Circuits do not match/i.test(n.output + report);
+						checks.push({ name: 'LVS', engine: 'Magic extraction + Netgen', status: n.exitCode !== 0 && !match ? 'error' : match ? 'passed' : 'failed', summary: match ? 'circuits match uniquely' : 'netlists do not match (see netgen_lvs.out)', report: fs.existsSync(out('netgen_lvs.out')) ? out('netgen_lvs.out') : undefined });
+					}
+				}
+			}
+		}
+
+		ctx.run.metrics = { platform: platform.name, engine, checks };
+		const ran = checks.filter(c => c.status !== 'unavailable');
+		const failed = ran.filter(c => c.status === 'failed');
+		const errors = ran.filter(c => c.status === 'error');
+		const line = (c: VerifyResult) => `${c.name} (${c.engine}): ${c.summary}`;
+		if (!checks.length) {
+			ctx.run.status = 'inconclusive';
+			ctx.run.summary = 'Nothing to check: verification.drc and verification.lvs are both off';
+		} else if (failed.length) {
+			ctx.run.status = 'failed';
+			ctx.run.summary = failed.map(line).join('; ');
+		} else if (errors.length) {
+			ctx.run.status = 'error';
+			ctx.run.summary = errors.map(line).join('; ');
+		} else if (!ran.length) {
+			ctx.run.status = 'inconclusive';
+			ctx.run.summary = `No checker installed: ${checks.map(line).join('; ')}`;
+		} else {
+			ctx.run.status = ran.length === checks.length ? 'passed' : 'inconclusive';
+			ctx.run.summary = checks.map(c => c.status === 'passed' ? `${c.name} clean (${c.engine})` : `${c.name} unavailable: ${c.summary}`).join('; ');
+		}
+		ctx.run.notes.push('Open-source decks: a clean result here is not a foundry signoff.');
 		return messages;
 	}
 

@@ -50,12 +50,12 @@ const pnrFile = (store, r, f) => path.join(store.runDir(r.id), PNR_DIR, f);
 	// A space in the project path (common on macOS) must survive every OpenROAD writer.
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ss pnr-'));
 	fs.cpSync(path.join(ext, 'templates', 'pwm'), dir, { recursive: true });
+	// The built-in stage scripts (ORFS has its own test, orfs.test.js / johnson.test.js).
 	const platform = process.env.PLATFORM ?? 'nangate45';
-	if (platform !== 'nangate45') {
-		const c = JSON.parse(fs.readFileSync(path.join(dir, 'silicon.json'), 'utf8'));
-		c.physical.platform = platform;
-		fs.writeFileSync(path.join(dir, 'silicon.json'), JSON.stringify(c));
-	}
+	const c = JSON.parse(fs.readFileSync(path.join(dir, 'silicon.json'), 'utf8'));
+	c.physical.platform = platform;
+	c.physical.engine = 'builtin';
+	fs.writeFileSync(path.join(dir, 'silicon.json'), JSON.stringify(c));
 	const store = new RunStore(loadProject(dir), 'test');
 	const t0 = Date.now();
 

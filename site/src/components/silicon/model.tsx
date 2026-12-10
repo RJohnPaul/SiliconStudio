@@ -1,0 +1,78 @@
+import RevealAnimation from '@/src/components/animation/reveal-animation';
+import { SectionHeading } from './section-heading';
+import { BorderBeam } from './ui/border-beam';
+import { NumberTicker } from './ui/number-ticker';
+import { FlipOrb } from './flip-orb';
+
+/** Counts from $FLIP_WORK (designs.json, dataset/mlx/stats.json) after the data build of 2026-12-11. */
+const stats = [
+  { value: '239', label: 'designs, each proven in simulation and formal before use' },
+  { value: '2,777', label: 'training examples, built from the extension’s own prompts' },
+  { value: '17', label: 'task kinds, from /timing and /assert to inline edits' },
+  { value: '3', label: 'design families never seen in training, kept for the test' },
+];
+
+export function Model() {
+  return (
+    <section
+      id="model"
+      className="relative overflow-hidden bg-[radial-gradient(70%_50%_at_20%_0%,rgb(45_212_191/0.10)_0%,transparent_70%)] py-16 md:py-24 lg:py-32"
+    >
+      <div className="main-container space-y-10 md:space-y-14">
+        <SectionHeading
+          badge="silicon-flip"
+          title="A model that knows the flow,"
+          accent="small enough for your Mac."
+          text="Flip’s own model is tuned for one job: reading Silicon Studio’s reports and answering from them. It runs offline through Ollama on Apple Silicon."
+        />
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-12 lg:gap-8">
+          <RevealAnimation delay={0.1}>
+            <article className="bg-background-4 relative flex flex-col justify-between gap-10 overflow-hidden rounded-xl border border-white/8 p-6 md:col-span-12 md:p-10 lg:col-span-6 lg:row-span-2">
+              <FlipOrb className="pointer-events-auto absolute -top-6 -right-6 size-48 md:-top-4 md:-right-4 md:size-60" />
+              <BorderBeam size={160} duration={10} />
+              <div className="relative space-y-5">
+                <span className="border-accent/30 text-tagline-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-white/80">
+                  <span className="bg-accent size-1.5 animate-pulse rounded-full" aria-hidden />
+                  In training
+                </span>
+                <h3 className="font-instrument-serif text-is-heading-4 max-w-[60%] text-white/92 sm:max-w-[22rem]">
+                  Qwen3-1.7B, fine-tuned for chip design
+                </h3>
+                <p className="text-tagline-1 max-w-[30rem] text-white/60">
+                  A LoRA fine-tune on every layer of an Apache-2.0 base, quantized to run beside the
+                  IDE without a GPU server. Small on purpose: it answers in the side bar while
+                  synthesis runs.
+                </p>
+              </div>
+              <dl className="relative grid grid-cols-2 gap-x-6 gap-y-5 border-t border-white/10 pt-6">
+                {[
+                  ['Base', 'Qwen3-1.7B'],
+                  ['Licence', 'Apache-2.0'],
+                  ['Runs on', 'Ollama, on-device'],
+                  ['Answers from', 'your reports'],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="font-ibm-plex-mono text-tagline-4 tracking-[1.2px] text-white/40">{k}</dt>
+                    <dd className="font-manrope text-tagline-1 font-medium text-white/85">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          </RevealAnimation>
+
+          {stats.map((s, i) => (
+            <RevealAnimation key={s.value} delay={0.15 + i * 0.08}>
+              <article className="bg-background-5 flex flex-col justify-between gap-6 rounded-xl border border-white/8 p-6 md:col-span-6 md:p-8 lg:col-span-3">
+                <p className="font-manrope text-manrope-heading-3 font-medium text-white/92 tabular-nums">
+                  <NumberTicker value={Number(s.value.replace(/,/g, ''))} />
+                </p>
+                <p className="text-tagline-2 text-white/55">{s.label}</p>
+              </article>
+            </RevealAnimation>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

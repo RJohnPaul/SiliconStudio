@@ -84,3 +84,7 @@ body {
 
 /* Highlighted net: every segment and junction of the clicked wire. */
 .ss-stage .ss-hl { color: var(--vscode-charts-orange); stroke: currentColor; stroke-width: 2.5px; }
+
+/* Cells whose source covers the editor's cursor line (code -> schematic cross-probing). */
+.ss-stage .ss-src:not(.ss-sel) { color: var(--vscode-charts-yellow); }
+.ss-stage .ss-src:not(.ss-sel) :not(text) { stroke: currentColor; stroke-width: 2px; }

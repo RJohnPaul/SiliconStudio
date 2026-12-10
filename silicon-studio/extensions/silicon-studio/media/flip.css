@@ -1,0 +1,105 @@
+/*---------------------------------------------------------------------------------------------
+ *  Silicon Studio — Flip mascot moods (markup from flip.js). Pure CSS, no colours from the theme:
+ *  Flip looks the same in every theme, like an app icon.
+ *--------------------------------------------------------------------------------------------*/
+
+svg.flip { display: block; overflow: visible; }
+svg.flip .flip-bob,
+svg.flip .flip-eye,
+svg.flip .flip-eyes,
+svg.flip .flip-arm,
+svg.flip .flip-mouth,
+svg.flip .flip-spark,
+svg.flip .flip-z,
+svg.flip .flip-shadow,
+svg.flip .flip-sweat,
+svg.flip .flip-led,
+svg.flip .flip-led-halo { transform-box: fill-box; transform-origin: center; }
+svg.flip .flip-arm-l { transform-origin: right center; }
+svg.flip .flip-arm-r { transform-origin: left center; }
+
+/* Parts that only some moods show. */
+svg.flip .flip-eyes-happy,
+svg.flip .flip-eyes-closed,
+svg.flip .flip-brows,
+svg.flip .flip-sweat,
+svg.flip .flip-sparks,
+svg.flip .flip-zzz,
+svg.flip .flip-scan,
+svg.flip .flip-mouth-open,
+svg.flip .flip-mouth-wobble { display: none; }
+
+/* ---- idle: breathe, blink, LED glow ---- */
+svg.flip .flip-bob { animation: flip-bob 3.6s ease-in-out infinite; }
+svg.flip .flip-shadow { animation: flip-shadow 3.6s ease-in-out infinite; }
+svg.flip .flip-eye { animation: flip-blink 5.2s infinite; }
+svg.flip .flip-eye-r { animation-delay: 0.04s; }
+svg.flip .flip-led { animation: flip-led 2.8s ease-in-out infinite; }
+svg.flip .flip-led-halo { animation: flip-halo 2.8s ease-in-out infinite; }
+
+@keyframes flip-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes flip-shadow { 0%, 100% { transform: scaleX(1); opacity: 0.3; } 50% { transform: scaleX(0.92); opacity: 0.22; } }
+@keyframes flip-blink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(0.08); } 97% { transform: scaleY(1); } }
+@keyframes flip-led { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
+@keyframes flip-halo { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 0.12; transform: scale(0.8); } }
+
+/* ---- thinking: eyes up, a scan line sweeps the die, LED pulses teal ---- */
+svg.flip[data-mood="thinking"] .flip-eyes { transform: translate(2.2px, -3px); transition: transform 0.25s ease; }
+svg.flip[data-mood="thinking"] .flip-scan { display: inline; animation: flip-scan 1.35s linear infinite; }
+svg.flip[data-mood="thinking"] .flip-led,
+svg.flip[data-mood="thinking"] .flip-led-halo { fill: #5eead4; animation-duration: 0.7s; }
+svg.flip[data-mood="thinking"] .flip-bob { animation-duration: 2.2s; }
+@keyframes flip-scan { from { transform: translateY(0); } to { transform: translateY(58px); } }
+
+/* ---- talking: the mouth moves, the pins wiggle a little ---- */
+svg.flip[data-mood="talking"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="talking"] .flip-mouth-open { display: inline; animation: flip-talk 0.32s ease-in-out infinite alternate; }
+svg.flip[data-mood="talking"] .flip-arm-l { animation: flip-wiggle-l 0.9s ease-in-out infinite; }
+svg.flip[data-mood="talking"] .flip-arm-r { animation: flip-wiggle-r 0.9s ease-in-out infinite; }
+svg.flip[data-mood="talking"] .flip-led,
+svg.flip[data-mood="talking"] .flip-led-halo { fill: #5eead4; }
+@keyframes flip-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.05); } }
+@keyframes flip-wiggle-l { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(6deg); } }
+@keyframes flip-wiggle-r { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-6deg); } }
+
+/* ---- happy: ^ ^ eyes, a hop and sparks ---- */
+svg.flip[data-mood="happy"] .flip-eyes { display: none; }
+svg.flip[data-mood="happy"] .flip-eyes-happy { display: inline; }
+svg.flip[data-mood="happy"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="happy"] .flip-mouth-open { display: inline; transform: scale(1.15, 0.95); }
+svg.flip[data-mood="happy"] .flip-sparks { display: inline; }
+svg.flip[data-mood="happy"] .flip-spark { animation: flip-twinkle 1.6s ease-in-out infinite; }
+svg.flip[data-mood="happy"] .flip-spark-2 { animation-delay: 0.4s; }
+svg.flip[data-mood="happy"] .flip-spark-3 { animation-delay: 0.8s; }
+svg.flip[data-mood="happy"] .flip-bob { animation: flip-hop 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+svg.flip[data-mood="happy"] .flip-shadow { animation: flip-hop-shadow 1.6s cubic-bezier(0.3, 0, 0.3, 1) infinite; }
+svg.flip[data-mood="happy"] .flip-led { fill: #fde047; }
+@keyframes flip-twinkle { 0%, 100% { transform: scale(0.4) rotate(0); opacity: 0; } 40%, 60% { transform: scale(1) rotate(45deg); opacity: 1; } }
+@keyframes flip-hop { 0%, 55%, 100% { transform: translateY(0); } 25% { transform: translateY(-6px); } 40% { transform: translateY(0) scaleY(0.97); } }
+@keyframes flip-hop-shadow { 0%, 55%, 100% { transform: scaleX(1); opacity: 0.3; } 25% { transform: scaleX(0.75); opacity: 0.15; } }
+
+/* ---- worried: brows, a sweat drop, wobbly mouth, red LED ---- */
+svg.flip[data-mood="worried"] .flip-brows { display: inline; }
+svg.flip[data-mood="worried"] .flip-sweat { display: inline; animation: flip-drip 2.2s ease-in infinite; }
+svg.flip[data-mood="worried"] .flip-mouth-smile { display: none; }
+svg.flip[data-mood="worried"] .flip-mouth-wobble { display: inline; }
+svg.flip[data-mood="worried"] .flip-eye { transform: scaleY(0.82); animation: none; }
+svg.flip[data-mood="worried"] .flip-led,
+svg.flip[data-mood="worried"] .flip-led-halo { fill: #f87171; animation-duration: 1.1s; }
+@keyframes flip-drip { 0% { transform: translateY(-2px); opacity: 0; } 20% { opacity: 0.9; } 80% { transform: translateY(5px); opacity: 0.9; } 100% { transform: translateY(7px); opacity: 0; } }
+
+/* ---- sleeping: eyes closed, floating z's, LED off ---- */
+svg.flip[data-mood="sleeping"] .flip-eyes { display: none; }
+svg.flip[data-mood="sleeping"] .flip-eyes-closed { display: inline; }
+svg.flip[data-mood="sleeping"] .flip-mouth-smile { opacity: 0.55; }
+svg.flip[data-mood="sleeping"] .flip-zzz { display: inline; }
+svg.flip[data-mood="sleeping"] .flip-z { animation: flip-z 3s ease-out infinite; }
+svg.flip[data-mood="sleeping"] .flip-z-2 { animation-delay: 1.5s; }
+svg.flip[data-mood="sleeping"] .flip-led { fill: #475569; animation: none; }
+svg.flip[data-mood="sleeping"] .flip-led-halo { opacity: 0; animation: none; }
+svg.flip[data-mood="sleeping"] .flip-bob { animation-duration: 5.5s; }
+@keyframes flip-z { 0% { transform: translate(0, 4px) scale(0.6); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(6px, -8px) scale(1.1); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+	svg.flip *, svg.flip { animation: none !important; transition: none !important; }
+}

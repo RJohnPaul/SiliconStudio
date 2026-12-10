@@ -1,0 +1,69 @@
+{
+	"id": "",
+	"name": "johnson_counter",
+	"top": "johnson_counter",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/johnson_counter_tb.v"
+		],
+		"top": "johnson_counter_tb",
+		"timeoutSeconds": 60,
+		"expectedOutput": "tb/johnson_counter.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true,
+		"abcGoal": "timing"
+	},
+	"constraints": [
+		"constraints/johnson_counter.sdc"
+	],
+	"physical": {
+		"platform": "nangate45",
+		"engine": "auto",
+		"utilization": 30,
+		"aspectRatio": 1,
+		"coreMargin": 2,
+		"scenarios": [
+			{
+				"name": "util30-square",
+				"utilization": 30,
+				"aspectRatio": 1
+			},
+			{
+				"name": "util50-wide",
+				"utilization": 50,
+				"aspectRatio": 0.5,
+				"pinConstraints": [
+					{
+						"side": "left",
+						"pins": [
+							"clk",
+							"rst"
+						]
+					},
+					{
+						"side": "right",
+						"pins": [
+							"q[0]",
+							"q[1]",
+							"q[2]",
+							"q[3]"
+						]
+					}
+				]
+			}
+		]
+	},
+	"verification": {
+		"drc": true,
+		"lvs": true,
+		"engine": "auto"
+	}
+}

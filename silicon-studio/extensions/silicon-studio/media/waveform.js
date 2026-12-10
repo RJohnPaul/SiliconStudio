@@ -9,6 +9,8 @@
 
   const saved = vscode.getState() || {};
   let dump = null, title = '', errMsg = '';
+  // { forces: [{ signal, atNs, value }], clocks: [{ signal, periodNs }] }: `applied` is what the last simulation ran with.
+  let edits = { forces: [], clocks: [] }, applied = JSON.stringify(edits), canEdit = false, busy = false;
   let traces = (Array.isArray(saved.traces) ? saved.traces : []).filter(t => t && typeof t.id === 'string'); // [{ id, radix|null }]
   let radix = RADICES.includes(saved.radix) ? saved.radix : 'hex';
   let view = saved.view && saved.view.t1 > saved.view.t0 ? saved.view : null; // visible time range { t0, t1 }
@@ -48,6 +50,19 @@
   });
   bar.appendChild(radixSel);
   button('Export PNG', 'Save the waveform as a PNG image', exportPng);
+  // Value editing: changes are forced onto the testbench from a time on (silicon.json testbench.forces / clocks), then re-simulated.
+  bar.appendChild(el('span', 'wf-sep'));
+  button('✎ Change Value…', 'Change the selected signal from the cursor time on (or double-click a waveform or value)', () => openEditor(sel, cursor));
+  const editInfo = bar.appendChild(el('span', 'wf-edits'));
+  editInfo.title = 'Value changes made here (click to list them)';
+  editInfo.addEventListener('click', () => openEditor(-1, cursor));
+  const applyBtn = bar.appendChild(el('button', 'wf-btn wf-primary', 'Apply & Re-simulate'));
+  applyBtn.title = 'Save the value changes to silicon.json and simulate again';
+  applyBtn.addEventListener('click', applyEdits);
+  const discardBtn = bar.appendChild(el('button', 'wf-btn', 'Discard'));
+  discardBtn.title = 'Forget the changes that are not applied yet';
+  discardBtn.addEventListener('click', () => { edits = JSON.parse(applied); closeEditor(); syncEdits(); });
+  applyBtn.hidden = discardBtn.hidden = true;
   const info = bar.appendChild(el('span', 'wf-info'));
 
   const main = el('div', 'wf-main');
@@ -132,6 +147,190 @@
       sel: v('--vscode-editor-lineHighlightBackground', v('--vscode-list-inactiveSelectionBackground', 'transparent')),
       mono: v('--vscode-editor-font-family', 'monospace'),
     };
+  }
+
+  // ---------- value editing ----------
+  const UNITS = ['fs', 'ps', 'ns', 'us', 'ms', 's'];
+  const nsPerTick = () => dump.timescale.magnitude * Math.pow(1000, UNITS.indexOf(dump.timescale.unit) - 2);
+  const toNs = t => +(t * nsPerTick()).toPrecision(12);
+  const fromNs = ns => ns / nsPerTick();
+  // Hierarchical name usable in a Verilog force statement, or null (escaped identifiers, array words).
+  function verilogName(s) {
+    const n = s.fullName.replace(/\s*\[[^\]]*\]$/, '');
+    return /^[A-Za-z_][\w$]*(\.[A-Za-z_][\w$]*)*$/.test(n) && !isText(s) ? n : null;
+  }
+  // What the user typed -> sized Verilog literal: 1 / x / 0x1f / 0b1010 / 25 / -3 / 8'h1f; plain digits follow the trace radix.
+  function toLiteral(text, s, r) {
+    const v = text.trim().replace(/_/g, '');
+    const w = s.width;
+    if (/^-?\d+'[sS]?[bBhHdDoO][0-9a-fA-FxXzZ]+$/.test(v)) return v;
+    if (w === 1 && /^[01xXzZ]$/.test(v)) return "1'b" + v.toLowerCase();
+    if (/^0x[0-9a-fA-FxXzZ]+$/i.test(v)) return w + "'h" + v.slice(2).toLowerCase();
+    if (/^0b[01xXzZ]+$/i.test(v)) return w + "'b" + v.slice(2).toLowerCase();
+    if (r === 'hex' && /^[0-9a-fA-FxXzZ]+$/.test(v)) return w + "'h" + v.toLowerCase();
+    if (r === 'bin' && /^[01xXzZ]+$/.test(v)) return w + "'b" + v.toLowerCase();
+    if (/^-?\d+$/.test(v)) return (v.startsWith('-') ? '-' : '') + w + "'d" + v.replace('-', '');
+    return null;
+  }
+  // A literal's value fits the signal (x/z digits and negative numbers are left to Verilog).
+  function fits(lit, w) {
+    const m = /^\d+'[sS]?([bhdo])([0-9a-f]+)$/i.exec(lit);
+    if (!m) return true;
+    const n = BigInt(m[1].toLowerCase() === 'd' ? m[2] : '0' + { b: 'b', h: 'x', o: 'o' }[m[1].toLowerCase()] + m[2]);
+    return n < (1n << BigInt(w));
+  }
+  function literalText(lit, s, r) {
+    if (lit === 'release') return '↺';
+    const m = /^(-?)\d+'[sS]?([bhdo])(.+)$/i.exec(lit);
+    if (!m) return lit;
+    if (s.width === 1) return m[3];
+    const base = { b: 2, h: 16, d: 10, o: 8 }[m[2].toLowerCase()];
+    if (/[xz]/i.test(m[3])) return m[3];
+    const bits = BigInt.asUintN(s.width, BigInt((m[1] ? -1 : 1)) * BigInt(base === 10 ? m[3] : '0' + { 2: 'b', 16: 'x', 8: 'o' }[base] + m[3])).toString(2).padStart(s.width, '0');
+    return fmt(s, bits, r);
+  }
+  function syncEdits() {
+    const n = edits.forces.length + edits.clocks.length, dirty = JSON.stringify(edits) !== applied;
+    editInfo.textContent = n ? `${n} value change${n === 1 ? '' : 's'}${dirty ? ' · not applied' : ''}` : '';
+    editInfo.classList.toggle('dirty', dirty);
+    applyBtn.hidden = discardBtn.hidden = !dirty;
+    applyBtn.disabled = busy;
+    applyBtn.textContent = busy ? 'Simulating…' : 'Apply & Re-simulate';
+    redraw();
+  }
+  function applyEdits() {
+    if (busy) return;
+    busy = true;
+    closeEditor();
+    syncEdits();
+    vscode.postMessage({ type: 'applyEdits', forces: edits.forces, clocks: edits.clocks });
+  }
+  function setForce(signal, atNs, value) {
+    edits.forces = edits.forces.filter(f => !(f.signal === signal && Math.abs(f.atNs - atNs) < 1e-9));
+    if (value) edits.forces.push({ signal, atNs, value });
+    edits.forces.sort((a, b) => a.atNs - b.atNs);
+    syncEdits();
+  }
+  function setClock(signal, periodNs) {
+    edits.clocks = edits.clocks.filter(c => c.signal !== signal);
+    if (periodNs) edits.clocks.push({ signal, periodNs });
+    syncEdits();
+  }
+
+  const pop = el('div', 'wf-pop');
+  pop.hidden = true;
+  pop.addEventListener('keydown', e => { if (e.key === 'Escape') { closeEditor(); canvas.focus(); } e.stopPropagation(); });
+  function closeEditor() { pop.hidden = true; pop.textContent = ''; }
+  // The editor for trace i at time t (VCD ticks); with no trace it lists every change.
+  function openEditor(i, t) {
+    if (!dump) return;
+    if (!canEdit) {
+      vscode.postMessage({ type: 'error', message: 'Values can be changed for simulations of the open project only.' });
+      return;
+    }
+    pop.textContent = '';
+    pop.hidden = false;
+    const s = i >= 0 && traces[i] ? sigOf(traces[i]) : null;
+    const name = s && verilogName(s);
+    const head = pop.appendChild(el('div', 'wf-pop-head'));
+    head.appendChild(el('strong', null, s ? shortName(s) : 'Value changes'));
+    const x = head.appendChild(el('button', 'wf-rm', '×'));
+    x.title = 'Close (Escape)';
+    x.addEventListener('click', closeEditor);
+    if (s && !name) {
+      pop.appendChild(el('div', 'wf-dim', 'This signal cannot be forced (real, string or escaped name).'));
+    } else if (s) {
+      const r = effRadix(traces[i]);
+      const at = el('input', 'wf-in wf-num');
+      at.type = 'number'; at.min = '0'; at.step = 'any';
+      const ns = toNs(t == null ? 0 : t);
+      at.value = String(nsPerTick() < 0.1 && !edits.forces.some(f => f.atNs === ns) ? Math.round(ns * 10) / 10 : ns); // 0.1 ns is enough when picking a time by mouse
+      const row1 = pop.appendChild(el('div', 'wf-pop-row'));
+      row1.append(el('span', null, 'From'), at, el('span', null, 'ns on, set to'));
+      const err = el('div', 'wf-pop-err');
+      const atNs = () => { const v = +at.value; if (!(v >= 0)) { err.textContent = 'Enter a time ≥ 0 ns.'; return null; } return v; };
+      const row2 = pop.appendChild(el('div', 'wf-pop-row'));
+      if (s.width === 1) {
+        for (const v of ['0', '1', 'x', 'z']) {
+          const b = row2.appendChild(el('button', 'wf-btn wf-val', v));
+          b.addEventListener('click', () => { const a = atNs(); if (a != null) { setForce(name, a, "1'b" + v); openEditor(i, fromNs(a)); } });
+        }
+      } else {
+        const val = row2.appendChild(el('input', 'wf-in'));
+        val.placeholder = r === 'hex' ? 'hex, e.g. 1f' : r === 'bin' ? 'binary, e.g. 1010' : 'e.g. 25, 0x1f, 0b1010';
+        val.value = cursor == null ? '' : fmt(s, valueAt(s.changes, fromNs(+at.value)), r);
+        const set = row2.appendChild(el('button', 'wf-btn wf-primary', 'Set'));
+        const go = () => {
+          const a = atNs(), lit = toLiteral(val.value, s, r);
+          if (a == null) return;
+          if (!lit) { err.textContent = `"${val.value}" is not a value: use ${r === 'hex' ? 'hex digits' : 'digits'}, 0x…, 0b… or a Verilog literal like ${s.width}'h1f.`; return; }
+          if (!fits(lit, s.width)) { err.textContent = `${val.value} does not fit in ${s.width} bit${s.width === 1 ? '' : 's'}.`; return; }
+          setForce(name, a, lit);
+          openEditor(i, fromNs(a));
+        };
+        set.addEventListener('click', go);
+        val.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        setTimeout(() => { val.focus(); val.select(); }, 0);
+      }
+      const rel = row2.appendChild(el('button', 'wf-btn', 'Release'));
+      rel.title = 'From this time on the testbench drives the signal again';
+      rel.addEventListener('click', () => { const a = atNs(); if (a != null) { setForce(name, a, 'release'); openEditor(i, fromNs(a)); } });
+      pop.appendChild(err);
+      if (s.width === 1) {
+        const clock = edits.clocks.find(c => c.signal === name);
+        const per = el('input', 'wf-in wf-num');
+        per.type = 'number'; per.min = '0'; per.step = 'any';
+        per.value = clock ? String(clock.periodNs) : '';
+        per.placeholder = 'period';
+        const row3 = pop.appendChild(el('div', 'wf-pop-row'));
+        row3.append(el('span', null, 'Clock: period'), per, el('span', null, 'ns'));
+        const sc = row3.appendChild(el('button', 'wf-btn', clock ? 'Update' : 'Make Clock'));
+        sc.title = 'Drive this signal with a free-running clock instead of the testbench';
+        sc.addEventListener('click', () => { const p = +per.value; if (!(p > 0)) { err.textContent = 'Enter a clock period > 0 ns.'; return; } setClock(name, p); openEditor(i, t); });
+        if (clock) {
+          const rc = row3.appendChild(el('button', 'wf-btn', 'Remove'));
+          rc.addEventListener('click', () => { setClock(name, 0); openEditor(i, t); });
+        }
+      }
+    }
+    // Existing changes (of this signal, or all).
+    const mine = edits.forces.filter(f => !s || f.signal === name);
+    const clocks = edits.clocks.filter(c => !s || c.signal === name);
+    if (!s && !mine.length && !clocks.length) {
+      pop.appendChild(el('div', 'wf-dim', 'No value changes yet. Select a signal and double-click its waveform at the time the new value starts.'));
+    }
+    if (mine.length || clocks.length) {
+      const ul = pop.appendChild(el('div', 'wf-pop-list'));
+      const item = (text, fn) => {
+        const li = ul.appendChild(el('div', 'wf-pop-item'));
+        li.appendChild(el('span', null, text));
+        const rm = li.appendChild(el('button', 'wf-rm', '×'));
+        rm.title = 'Remove this change';
+        rm.addEventListener('click', () => { fn(); openEditor(i, t); });
+      };
+      for (const c of clocks) item(`${s ? '' : c.signal + ': '}clock, ${c.periodNs} ns period`, () => setClock(c.signal, 0));
+      for (const f of mine) item(`${s ? '' : f.signal + ' '}@ ${f.atNs} ns → ${f.value === 'release' ? 'released to the testbench' : f.value}`, () => setForce(f.signal, f.atNs, null));
+    }
+    if (pop.parentNode !== wave) wave.appendChild(pop);
+  }
+  // Markers on the traces for the changes: a flag at the time and the new value.
+  function drawEdits(g, t, y, W, t0, k, c) {
+    const s = sigOf(t), name = verilogName(s);
+    if (!name) return;
+    g.save();
+    g.fillStyle = g.strokeStyle = c.marker;
+    g.setLineDash([3, 2]);
+    for (const f of edits.forces) {
+      if (f.signal !== name) continue;
+      const x = Math.round((fromNs(f.atNs) - t0) * k) + 0.5;
+      if (x < -40 || x > W) continue;
+      g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x, y + ROW_H - 1); g.stroke();
+      g.beginPath(); g.moveTo(x, y + 1); g.lineTo(x + 6, y + 1); g.lineTo(x, y + 7); g.fill();
+      g.fillText(literalText(f.value, s, effRadix(t)), x + 8, y + 6);
+    }
+    const clock = edits.clocks.find(cl => cl.signal === name);
+    if (clock) { g.textAlign = 'right'; g.fillText(`⟳ ${clock.periodNs} ns clock`, W - 6, y + 6); g.textAlign = 'left'; }
+    g.restore();
   }
 
   // ---------- view ----------
@@ -314,6 +513,7 @@
         const y = RULER_H + i * ROW_H - scrollY;
         if (highlight && i === sel) { g.fillStyle = c.sel; g.fillRect(0, y, W, ROW_H); }
         drawTrace(g, sigOf(traces[i]), effRadix(traces[i]), y, W, t0, k, c);
+        drawEdits(g, traces[i], y, W, t0, k, c);
       }
       g.restore();
 
@@ -454,6 +654,12 @@
     }
     dump = d;
     errMsg = '';
+    canEdit = !!msg.editable;
+    const e = msg.edits || {};
+    edits = { forces: Array.isArray(e.forces) ? e.forces : [], clocks: Array.isArray(e.clocks) ? e.clocks : [] };
+    applied = JSON.stringify(edits);
+    busy = false;
+    syncEdits();
     traces = traces.filter(t => d.signals.has(t.id));
     if (!traces.length) autoSelect();
     sel = Math.min(sel, traces.length - 1);
@@ -467,6 +673,16 @@
   window.addEventListener('message', e => {
     const m = e.data;
     if (m && m.type === 'load') load(m);
+    if (m && m.type === 'editsFailed') { busy = false; syncEdits(); }
+  });
+  list.addEventListener('dblclick', e => {
+    const row = e.target.closest('.wf-trace');
+    if (row && !e.target.closest('button')) openEditor(+row.dataset.i, cursor);
+  });
+  canvas.addEventListener('dblclick', e => {
+    const i = Math.floor((localY(e) - RULER_H + list.scrollTop) / ROW_H);
+    if (!view || localY(e) < RULER_H || i >= traces.length) return;
+    openEditor(i, Math.min(Math.max(timeAtX(localX(e)), 0), fullSpan()));
   });
 
   filter.addEventListener('input', renderTree);
@@ -556,7 +772,8 @@
         break;
       }
       case 'Delete': case 'Backspace': removeTrace(sel); break;
-      case 'Escape': marker = null; redraw(); break;
+      case 'Escape': marker = null; closeEditor(); redraw(); break;
+      case 'e': case 'E': openEditor(sel, cursor); break;
       default: return;
     }
     e.preventDefault();

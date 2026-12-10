@@ -5,7 +5,7 @@
 export type Severity = 'error' | 'warning' | 'info';
 
 export interface ToolMessage {
-	tool: 'yosys' | 'iverilog' | 'vvp' | 'verilator' | 'openroad' | 'klayout';
+	tool: 'yosys' | 'iverilog' | 'vvp' | 'verilator' | 'openroad' | 'klayout' | 'klayoutApp' | 'magic' | 'netgen' | 'make' | 'docker';
 	severity: Severity;
 	message: string;
 	file?: string;
@@ -16,7 +16,7 @@ export interface ToolMessage {
 	code?: string;
 }
 
-interface Loc { file: string; line: number; column?: number; endLine?: number; endColumn?: number }
+export interface Loc { file: string; line: number; column?: number; endLine?: number; endColumn?: number }
 
 function splitLines(text: string): string[] {
 	return text.split(/\r?\n/);

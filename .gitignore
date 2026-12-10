@@ -1,4 +1,21 @@
+# macOS
 .DS_Store
+
+# Build outputs and local toolchains
 .tools/
-VSCode-darwin-arm64/
 dist/
+VSCode-darwin-arm64/
+*.dmg
+*.log
+gamify-studio/.tools
+gamify-studio/dist/
+gamify-studio/VSCode-darwin-arm64/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Local agent and editor state
+.claude/
+.flip-work/

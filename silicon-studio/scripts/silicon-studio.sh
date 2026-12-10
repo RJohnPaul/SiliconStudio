@@ -4,7 +4,7 @@
 #   ./scripts/silicon-studio.sh desktop   launch the desktop app            [extra args go to the app, e.g. a folder]
 #   ./scripts/silicon-studio.sh web       serve the browser build on http://localhost:${PORT:-9888}
 #   ./scripts/silicon-studio.sh test      run the Silicon Studio extension self-checks
-#   ./scripts/silicon-studio.sh dmg       build the macOS app and ../dist/Silicon-Studio-<version>-<arch>.dmg
+#   ./scripts/silicon-studio.sh dmg       build the macOS app and ../dist/Silicon-Studio-<version>-<arch>.dmg (SIGN_IDENTITY / NOTARY_PROFILE: see scripts/package-mac.sh)
 set -e
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -67,14 +67,9 @@ case "${1:-}" in
 		else
 			echo "note: openroad not found; the app will look for it on PATH" >&2
 		fi
-		codesign --force --deep --sign - "$app"   # ad-hoc: runs on this Mac; distribution needs a Developer ID + notarization
-		dist="$ROOT/../dist"
-		stage="$dist/dmg-stage"
-		rm -rf "$stage" && mkdir -p "$stage"
-		ditto "$app" "$stage/Silicon Studio.app"
-		ln -s /Applications "$stage/Applications"
-		hdiutil create -volname "Silicon Studio" -srcfolder "$stage" -ov -format UDZO -fs HFS+ "$dist/Silicon-Studio-$version-$arch.dmg"
-		rm -rf "$stage"
+		# Signs inside out (Developer ID + notarization when SIGN_IDENTITY / NOTARY_PROFILE are set, else ad-hoc) and writes the DMG.
+		mkdir -p "$ROOT/../dist"
+		./scripts/package-mac.sh "$app" "$ROOT/../dist/Silicon-Studio-$version-$arch.dmg"
 		;;
 	*)
 		sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'

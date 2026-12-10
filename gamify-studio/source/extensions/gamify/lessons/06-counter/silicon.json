@@ -1,0 +1,38 @@
+{
+	"id": "",
+	"name": "06-counter",
+	"top": "counter",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/counter_tb.v"
+		],
+		"top": "counter_tb",
+		"timeoutSeconds": 30,
+		"expectedOutput": "tb/counter_tb.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true
+	},
+	"constraints": [
+		"constraints/counter.sdc"
+	],
+	"physical": {
+		"platform": "nangate45",
+		"engine": "auto",
+		"utilization": 30,
+		"aspectRatio": 1,
+		"coreMargin": 2
+	},
+	"verification": {
+		"drc": true,
+		"lvs": true,
+		"engine": "auto"
+	}
+}

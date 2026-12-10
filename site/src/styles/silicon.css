@@ -1,0 +1,53 @@
+/* Silicon Studio additions to the Nexsas tokens: one accent, dark page. */
+@theme {
+  --color-accent: #2dd4bf;
+  --color-accent-ink: #062a26;
+  /* Pitch black page; raised surfaces step up in small, cool increments. */
+  --color-background-4: #0c0d11;
+  --color-background-5: #08090c;
+  --color-background-6: #030304;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--color-background-6);
+}
+
+::selection {
+  background: rgb(45 212 191 / 0.3);
+}
+
+@keyframes flow-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+details.faq > summary {
+  list-style: none;
+}
+details.faq > summary::-webkit-details-marker {
+  display: none;
+}
+details.faq[open] .faq-sign {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+  [data-ns-animate] {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}

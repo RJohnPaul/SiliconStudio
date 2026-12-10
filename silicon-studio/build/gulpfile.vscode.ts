@@ -5,6 +5,7 @@
 
 import { gulp, rename, replace, filter, jsonEditor } from './lib/gulp/facade.ts';
 import * as fs from 'fs';
+import { siliconStudioExtensions } from './lib/extensions.ts';
 import * as path from 'path';
 import es from 'event-stream';
 import vfs from 'vinyl-fs';
@@ -160,7 +161,10 @@ function packageTask(platform: string, arch: string, sourceFolderName: string, d
 			return !set.has(platform);
 		}).map(ext => `!.build/extensions/${ext.name}/**`);
 
-		const extensions = gulp.src(['.build/extensions/**', ...platformSpecificBuiltInExtensionsExclusions], { base: '.build', dot: true });
+		// Silicon Studio: other build steps (esbuild webview extensions, Copilot) also write into .build/extensions.
+		const notSiliconStudio = (fs.existsSync('.build/extensions') ? fs.readdirSync('.build/extensions') : [])
+			.filter(name => name !== 'node_modules' && !siliconStudioExtensions.has(name)).map(name => `!.build/extensions/${name}/**`);
+		const extensions = gulp.src(['.build/extensions/**', ...platformSpecificBuiltInExtensionsExclusions, ...notSiliconStudio], { base: '.build', dot: true });
 
 		const sourceFilterPattern = stripSourceMapsInPackagingTasks
 			? ['**', '!**/*.{js,css}.map']

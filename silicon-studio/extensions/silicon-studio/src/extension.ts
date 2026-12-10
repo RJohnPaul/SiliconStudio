@@ -6,41 +6,112 @@ import * as childProcess from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { registerAssistant } from './ai/assistant';
 import { exportBundle } from './bundle';
+import { Cockpit } from './cockpit';
+import type { CockpitTab, ShellKind } from './cockpitProtocol';
 import { ToolMessage } from './diagnostics';
-import { RunContext, RunRecord, RunStore, ToolInfo, ToolName, Tools, USER_TOOLS } from './engine';
-import { Flows, NETLIST_INPUT, physicalDigest, PNR_CHECKPOINT, PNR_DIR, PNR_STAGES, PnrOptions, PnrStage, UserError } from './flows';
+import { OPTIONAL_TOOLS, RunContext, RunRecord, RunStore, ToolInfo, ToolName, Tools, USER_TOOLS } from './engine';
+import { Flows, NETLIST_INPUT, orfsSetup, physicalDigest, PNR_CHECKPOINT, PNR_DIR, PNR_STAGES, PnrOptions, PnrStage, UserError } from './flows';
+import { registerHome } from './home';
+import { createProject, parseModules } from './newProject';
 import { loadPlatform } from './physicalSynth';
 import { Panels } from './panels';
 import { CONFIG_FILE, declaredModules, loadProject, Project, RunKind, scaffoldProject, validateProject } from './project';
+import type { StudioServices } from './services';
+import type { ShellLaunch } from './shellSession';
+import { registerVerilogLanguage } from './verilogLang';
 import { FlowProvider, HierarchyProvider, KIND_LABEL, latestPnr, PNR_LABEL, RunsProvider, timeAgo, Workspace } from './views';
 
-const ACTIVE_LABEL: Record<RunKind, string> = { lint: 'Linting', sim: 'Simulating', synth: 'Synthesizing', equiv: 'Checking equivalence', pnr: 'Placing and routing' };
+const ACTIVE_LABEL: Record<RunKind, string> = { lint: 'Linting', sim: 'Simulating', synth: 'Synthesizing', equiv: 'Checking equivalence', pnr: 'Placing and routing', verify: 'Verifying the layout', formal: 'Proving properties' };
 type JobOptions = { scratch?: boolean; basedOn?: RunRecord; reproduce?: RunRecord; pnr?: PnrOptions };
-type ShellKind = 'dc' | 'icc2' | 'pt';
-const SHELLS: Record<ShellKind, { name: string; script: string }> = {
-	dc: { name: 'DC Shell', script: 'dc_shell.tcl' },
-	icc2: { name: 'ICC2 Shell', script: 'icc2_shell.tcl' },
-	pt: { name: 'PrimeTime Shell', script: 'pt_shell.tcl' },
+const SHELLS: Record<ShellKind, { name: string; script: string; prompt: string }> = {
+	dc: { name: 'DC Shell', script: 'dc_shell.tcl', prompt: 'dc_shell> ' },
+	icc2: { name: 'ICC2 Shell', script: 'icc2_shell.tcl', prompt: 'icc2_shell> ' },
+	pt: { name: 'PrimeTime Shell', script: 'pt_shell.tcl', prompt: 'pt_shell> ' },
 };
+/** Project templates under templates/: folder, default project name, file opened after scaffolding. */
+const TEMPLATES: (vscode.QuickPickItem & { dir: string; name: string; open: string })[] = [
+	{ label: 'Johnson counter', detail: '4-bit Johnson counter: testbench with a golden output file, SDC, nangate45 place and route', dir: 'johnson', name: 'johnson_counter', open: 'rtl/johnson_counter.v' },
+	{ label: 'PWM generator', detail: 'Multi-file PWM design with a self-checking testbench, SDC and three floorplan scenarios', dir: 'pwm', name: 'pwm', open: 'rtl/pwm.v' },
+];
 
 export function activate(context: vscode.ExtensionContext): void {
 	const version: string = context.extension.packageJSON.version;
-	const output = vscode.window.createOutputChannel('Silicon Studio', 'log');
+	const channel = vscode.window.createOutputChannel('Silicon Studio', 'log');
 	const tools = new Tools(context.extensionPath);
-	const panels = new Panels(context.extensionUri);
+	// Waveform value changes go into silicon.json (testbench.forces / clocks) and the design is simulated again.
+	const panels = new Panels(context.extensionUri, async edits => {
+		const s = requireStore();
+		const raw = JSON.parse(fs.readFileSync(s.project.configPath, 'utf8'));
+		if (!raw.testbench) {
+			throw new UserError('The project has no testbench to apply value changes to.');
+		}
+		for (const key of ['forces', 'clocks'] as const) {
+			if (edits[key].length) {
+				raw.testbench[key] = edits[key];
+			} else {
+				delete raw.testbench[key];
+			}
+		}
+		fs.writeFileSync(s.project.configPath, JSON.stringify(raw, undefined, '\t') + '\n');
+		await loadStore(s.project.root);
+		const run = await runJob('sim');
+		if (!run?.metrics?.waveform) {
+			if (run) {
+				notify(run);
+			}
+			return false;
+		}
+		panels.showWaveform(requireStore(), run);
+		return true;
+	});
 	const problems = new Map<string, vscode.DiagnosticCollection>();
 	const statusItem = vscode.window.createStatusBarItem('siliconStudio.status', vscode.StatusBarAlignment.Left, 50);
 	statusItem.name = 'Silicon Studio';
-	context.subscriptions.push(output, statusItem);
+	context.subscriptions.push(channel, statusItem);
+	// Job output goes to the output channel and to the cockpit's live log.
+	const output = {
+		append: (text: string) => { channel.append(text); cockpit.appendLog(text); },
+		appendLine: (text: string) => { channel.appendLine(text); cockpit.appendLog(text + '\n'); },
+		show: (preserveFocus?: boolean) => channel.show(preserveFocus),
+	};
 
 	let store: RunStore | undefined;
 	let toolInfo: Record<ToolName, ToolInfo> | undefined;
-	let current: { kind: RunKind; cts: vscode.CancellationTokenSource } | undefined;
+	let current: { kind: RunKind; cts: vscode.CancellationTokenSource; title: string; startedAt: string } | undefined;
 	let queue: Promise<unknown> = Promise.resolve();
 	let scratchLintQueued = false;
 
 	const ws: Workspace = { store: () => store, tools: () => toolInfo, running: () => current?.kind };
+	const cockpit = new Cockpit({
+		extensionUri: context.extensionUri,
+		extensionPath: context.extensionPath,
+		store: () => store,
+		tools: () => toolInfo,
+		extraTools: () => {
+			const orfs = orfsSetup(toolInfo);
+			return [{ name: 'orfs', mode: orfs.ok ? 'native' : 'unavailable', version: orfs.version ? orfs.version.slice(0, 7) : orfs.mode, detail: orfs.detail }];
+		},
+		running: () => current && { kind: current.kind, title: current.title, startedAt: current.startedAt },
+		shellLaunch: kind => shellLaunch(kind),
+		physicalEngines: () => [
+			{ id: 'auto', label: 'Automatic (OpenROAD-flow-scripts when installed)', available: toolInfo?.openroad.mode === 'native', detail: orfsSetup(toolInfo).ok ? 'Floorplan to routing in OpenROAD-flow-scripts, signoff in Silicon Studio' : 'OpenROAD-flow-scripts not found: the built-in OpenROAD scripts run' },
+			{ id: 'builtin', label: 'Silicon Studio OpenROAD scripts', available: toolInfo?.openroad.mode === 'native', detail: toolInfo?.openroad.mode === 'native' ? `OpenROAD ${toolInfo.openroad.version}` : 'openroad is not installed' },
+			(() => {
+				const orfs = orfsSetup(toolInfo);
+				return { id: 'orfs' as const, label: `OpenROAD-flow-scripts (${orfs.mode})`, available: orfs.ok, detail: orfs.detail };
+			})(),
+		],
+		reload: () => loadStore(store?.project.root),
+	});
+	context.subscriptions.push(cockpit);
+	// Code -> schematic cross-probing: the open schematic highlights the cells of the cursor line.
+	let selectionTimer: NodeJS.Timeout | undefined;
+	context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection(e => {
+		clearTimeout(selectionTimer);
+		selectionTimer = setTimeout(() => panels.editorSelection(e.textEditor), 150);
+	}));
 	const flowView = new FlowProvider(ws);
 	const runsView = new RunsProvider(ws);
 	const hierarchyView = new HierarchyProvider(ws);
@@ -51,13 +122,18 @@ export function activate(context: vscode.ExtensionContext): void {
 	);
 
 	let refreshTimer: NodeJS.Timeout | undefined;
+	// Feature modules (Home, Flip, language) listen to this instead of the run store directly.
+	const changed = new vscode.EventEmitter<void>();
+	context.subscriptions.push(changed);
 	const refresh = () => {
 		clearTimeout(refreshTimer);
 		refreshTimer = setTimeout(() => {
 			flowView.refresh();
 			runsView.refresh();
 			hierarchyView.refresh();
+			cockpit.refresh();
 			updateStatus();
+			changed.fire();
 		}, 100);
 	};
 
@@ -69,8 +145,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		} else if (store) {
 			const yosys = toolInfo?.yosys;
 			statusItem.text = `$(circuit-board) ${store.project.config.name} · top ${store.project.config.top || '?'}`;
-			statusItem.tooltip = new vscode.MarkdownString(`**Silicon Studio** — ${store.project.root}\n\nYosys: ${yosys ? `${yosys.version || 'unavailable'} (${yosys.mode})` : 'detecting…'}\n\nClick for engine status`);
-			statusItem.command = 'siliconStudio.toolStatus';
+			statusItem.tooltip = new vscode.MarkdownString(`**Silicon Studio** — ${store.project.root}\n\nYosys: ${yosys ? `${yosys.version || 'unavailable'} (${yosys.mode})` : 'detecting…'}\n\nClick to open the Silicon Studio cockpit`);
+			statusItem.command = 'siliconStudio.openCockpit';
 		}
 		statusItem[store || current ? 'show' : 'hide']();
 	}
@@ -81,7 +157,16 @@ export function activate(context: vscode.ExtensionContext): void {
 			output.appendLine(`[engine] ${t.name}: ${t.mode}${t.version ? ` — ${t.version}` : ''} (${t.detail})`);
 		}
 		refresh();
+		detectedAt = Date.now();
 	}
+	// Engines installed outside the app (a Terminal) show up when the window is focused again.
+	let detectedAt = 0;
+	context.subscriptions.push(vscode.window.onDidChangeWindowState(state => {
+		if (state.focused && toolInfo && Date.now() - detectedAt > 30_000 && (Object.values(toolInfo).some(t => t.mode === 'unavailable') || !orfsSetup(toolInfo).ok)) {
+			tools.invalidate();
+			detectTools();
+		}
+	}));
 
 	async function findProjectRoot(): Promise<string | undefined> {
 		for (const folder of vscode.workspace.workspaceFolders ?? []) {
@@ -108,6 +193,7 @@ export function activate(context: vscode.ExtensionContext): void {
 		if (store && (!project || project.root !== store.project.root)) {
 			store.dispose();
 			store = undefined;
+			cockpit.projectChanged();
 		}
 		if (project) {
 			const previous = store;
@@ -120,7 +206,28 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 		vscode.commands.executeCommand('setContext', 'siliconStudio.hasProject', !!store);
 		refresh();
+		// Silicon Studio opens into its own views: the cockpit for a project, Home in a window without one.
+		if (!cockpitShown) {
+			const config = vscode.workspace.getConfiguration('siliconStudio');
+			if (store && config.get<boolean>('cockpit.openOnStartup', true)) {
+				cockpitShown = true;
+				// Flip opens in the right side bar the first time a project opens in this workspace. Once the user closes
+				// it, it stays closed: VS Code remembers the side bar per workspace.
+				if (!context.workspaceState.get<boolean>('siliconStudio.flipIntroduced') && config.get<boolean>('ai.enabled', true)) {
+					context.workspaceState.update('siliconStudio.flipIntroduced', true);
+					vscode.commands.executeCommand('siliconStudio.flip.focus');
+				}
+				cockpit.show();
+				vscode.commands.executeCommand('workbench.view.extension.siliconStudio');
+			} else if (!store && !vscode.workspace.workspaceFolders?.length && config.get<boolean>('home.openOnStartup', true)) {
+				cockpitShown = true;
+				home?.show();
+				vscode.commands.executeCommand('workbench.view.extension.siliconStudio');
+			}
+		}
 	}
+	let cockpitShown = false;
+	let home: { show(): void } | undefined;
 
 	function requireStore(): RunStore {
 		if (!store) {
@@ -199,11 +306,11 @@ export function activate(context: vscode.ExtensionContext): void {
 		const cts = new vscode.CancellationTokenSource();
 		try {
 			const s = requireStore();
-			current = { kind, cts };
+			const pnrLabel = opts.pnr && [opts.pnr.scenario && `scenario ${opts.pnr.scenario}`, opts.pnr.fromStage && `from ${opts.pnr.fromStage}`, opts.pnr.stopAfter && `through ${opts.pnr.stopAfter}`].filter(Boolean).join(', ');
+			current = { kind, cts, title: `${ACTIVE_LABEL[kind]}${pnrLabel ? ` (${pnrLabel})` : ''}`, startedAt: new Date().toISOString() };
 			vscode.commands.executeCommand('setContext', 'siliconStudio.jobRunning', true);
 			refresh();
-			const pnr = opts.pnr && [opts.pnr.scenario && `scenario ${opts.pnr.scenario}`, opts.pnr.fromStage && `from ${opts.pnr.fromStage}`, opts.pnr.stopAfter && `through ${opts.pnr.stopAfter}`].filter(Boolean).join(', ');
-			const title = `${ACTIVE_LABEL[kind]}${pnr ? ` (${pnr})` : ''}${opts.reproduce ? ` (reproducing ${opts.reproduce.id})` : ''}…`;
+			const title = `${current.title}${opts.reproduce ? ` (reproducing ${opts.reproduce.id})` : ''}…`;
 			return await vscode.window.withProgress({ location: opts.scratch ? vscode.ProgressLocation.Window : vscode.ProgressLocation.Notification, title, cancellable: !opts.scratch }, (_progress, token) => {
 				token.onCancellationRequested(() => cts.cancel());
 				return flows.run(s, kind, cts.token, opts);
@@ -321,6 +428,22 @@ export function activate(context: vscode.ExtensionContext): void {
 		return run;
 	}
 
+	/** Formal verification; a counterexample can be opened in the waveform viewer from the notification. */
+	async function formalAndNotify(silent = false): Promise<RunRecord | undefined> {
+		const run = await runJob('formal');
+		if (run && !silent) {
+			const result = (run.metrics?.formal as { result?: string } | undefined)?.result;
+			notify(run, run.metrics?.waveform ? ['Open Counterexample'] : result === 'none' ? ['Write Properties with Flip'] : []).then(a => {
+				if (a === 'Open Counterexample') {
+					panels.showWaveform(requireStore(), run);
+				} else if (a === 'Write Properties with Flip') {
+					vscode.commands.executeCommand('siliconStudio.ai.ask', { prompt: '/assert', title: `Write formal properties for ${requireStore().project.config.formal?.top ?? requireStore().project.config.top}` });
+				}
+			});
+		}
+		return run;
+	}
+
 	async function equivalence(): Promise<RunRecord | undefined> {
 		const s = requireStore();
 		const synth = s.latest('synth', r => r.status === 'passed');
@@ -345,17 +468,77 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	}));
 
-	command('siliconStudio.newProject', async () => {
+	command('siliconStudio.newProject', async (opts?: { template?: 'johnson' | 'pwm' }) => {
+		type Choice = vscode.QuickPickItem & { kind?: vscode.QuickPickItemKind; source?: 'files' | 'empty'; template?: typeof TEMPLATES[number] };
+		// { template } (from Home) skips the first question.
+		const preset = TEMPLATES.find(t => t.dir === opts?.template);
+		const choice: Choice | undefined = preset ? { label: preset.label, template: preset } : await vscode.window.showQuickPick<Choice>([
+			{ label: '$(file-code) From My Verilog Files…', detail: 'Pick your .v/.sv files: top module, testbench, SDC and silicon.json are generated from the design\'s ports', source: 'files' },
+			{ label: '$(new-file) Empty Project', detail: 'Starter module, testbench, SDC and silicon.json named after your top module', source: 'empty' },
+			{ label: 'Examples', kind: vscode.QuickPickItemKind.Separator },
+			...TEMPLATES.map(t => ({ label: `$(book) ${t.label}`, detail: t.detail, template: t })),
+		], { title: 'New Silicon Studio Project', placeHolder: 'Start from your own design or an example' });
+		if (!choice) {
+			return;
+		}
+		const folder = vscode.workspace.workspaceFolders?.[0];
+		let rtlFiles: string[] | undefined;
+		let testbenchFiles: string[] | undefined;
+		let top: string | undefined;
+		if (choice.source === 'files') {
+			const picked = await vscode.window.showOpenDialog({ canSelectMany: true, canSelectFiles: true, canSelectFolders: false, defaultUri: folder?.uri, filters: { 'Verilog / SystemVerilog': ['v', 'sv', 'vh', 'svh'] }, openLabel: 'Use as Design Sources', title: 'Select the Design (RTL) Files' });
+			if (!picked?.length) {
+				return;
+			}
+			const modules = picked.flatMap(u => parseModules(fs.readFileSync(u.fsPath, 'utf8')).map(m => ({ ...m, file: u.fsPath })));
+			if (!modules.length) {
+				throw new UserError('No Verilog module found in the selected files.');
+			}
+			// Files whose modules have no ports are testbenches: offer them as such.
+			const tbs = [...new Set(modules.filter(m => !m.ports.length).map(m => m.file))];
+			rtlFiles = picked.map(u => u.fsPath).filter(f => !tbs.includes(f));
+			const designModules = modules.filter(m => m.ports.length);
+			if (designModules.length > 1) {
+				const pick = await vscode.window.showQuickPick(designModules.map(m => ({ label: m.name, description: path.basename(m.file), detail: m.ports.map(p => `${p.direction} ${p.range}${p.name}`).join(', ') })), { title: 'Top Module', placeHolder: 'Which module is the top of the design?' });
+				if (!pick) {
+					return;
+				}
+				top = pick.label;
+			} else {
+				top = designModules[0]?.name;
+			}
+			const tbChoice = await vscode.window.showQuickPick([
+				...(tbs.length ? [{ label: `$(check) Use ${tbs.map(f => path.basename(f)).join(', ')}`, id: 'found' }] : []),
+				{ label: '$(sparkle) Generate a Testbench', detail: 'Clock, reset and random stimulus for every input, prints the outputs and dumps a waveform', id: 'generate' },
+				{ label: '$(folder-opened) Choose My Testbench Files…', id: 'choose' },
+			], { title: 'Testbench', placeHolder: 'How should the design be simulated?' });
+			if (!tbChoice) {
+				return;
+			}
+			if (tbChoice.id === 'found') {
+				testbenchFiles = tbs;
+			} else if (tbChoice.id === 'choose') {
+				const tb = await vscode.window.showOpenDialog({ canSelectMany: true, defaultUri: picked[0], filters: { 'Verilog / SystemVerilog': ['v', 'sv'] }, openLabel: 'Use as Testbench', title: 'Select the Testbench Files' });
+				if (!tb?.length) {
+					return;
+				}
+				testbenchFiles = tb.map(u => u.fsPath);
+			}
+		} else if (choice.source === 'empty') {
+			top = await vscode.window.showInputBox({ title: 'New Silicon Studio Project', prompt: 'Top module name', value: 'my_design', validateInput: v => /^[A-Za-z_]\w*$/.test(v) ? undefined : 'A Verilog identifier: letters, digits and "_"' });
+			if (!top) {
+				return;
+			}
+		}
 		const name = await vscode.window.showInputBox({
 			title: 'New Silicon Studio Project',
-			prompt: 'Project name (a PWM generator template with RTL, testbench, constraints and a demo cell library is created)',
-			value: 'pwm',
+			prompt: choice.template ? `Project name (the ${choice.template.label.toLowerCase()} example with RTL, testbench, constraints and silicon.json is created)` : 'Project name',
+			value: choice.template?.name ?? top ?? 'my_design',
 			validateInput: v => /^[A-Za-z_][\w-]*$/.test(v) ? undefined : 'Use letters, digits, "_" or "-"',
 		});
 		if (!name) {
 			return;
 		}
-		const folder = vscode.workspace.workspaceFolders?.[0];
 		let dir: string | undefined;
 		if (folder && !fs.existsSync(path.join(folder.uri.fsPath, CONFIG_FILE))) {
 			const where = await vscode.window.showQuickPick([
@@ -378,12 +561,19 @@ export function activate(context: vscode.ExtensionContext): void {
 		if (fs.existsSync(path.join(dir, CONFIG_FILE))) {
 			throw new UserError(`${dir} already contains a ${CONFIG_FILE}.`);
 		}
-		scaffoldProject(path.join(context.extensionPath, 'templates', 'pwm'), dir, name);
+		let open: string;
+		if (choice.template) {
+			scaffoldProject(path.join(context.extensionPath, 'templates', choice.template.dir), dir, name);
+			open = choice.template.open;
+		} else {
+			open = createProject(dir, { name, top, rtlFiles, testbenchFiles }).open;
+		}
 		const inWorkspace = vscode.workspace.workspaceFolders?.some(f => dir === f.uri.fsPath || dir!.startsWith(f.uri.fsPath + path.sep));
 		if (inWorkspace) {
 			await loadStore(dir);
-			await vscode.window.showTextDocument(vscode.Uri.file(path.join(dir, 'rtl', 'pwm.v')));
+			await vscode.window.showTextDocument(vscode.Uri.file(path.join(dir, open)));
 			vscode.commands.executeCommand('workbench.view.extension.siliconStudio');
+			cockpit.show('overview');
 		} else {
 			await vscode.commands.executeCommand('vscode.openFolder', vscode.Uri.file(dir));
 		}
@@ -397,6 +587,7 @@ export function activate(context: vscode.ExtensionContext): void {
 	});
 	command('siliconStudio.simulate', () => simulateAndShow());
 	command('siliconStudio.synthesize', () => synthesizeAndReport());
+	command('siliconStudio.formal', () => formalAndNotify());
 	command('siliconStudio.equivalence', async () => {
 		const run = await equivalence();
 		if (run) {
@@ -416,6 +607,12 @@ export function activate(context: vscode.ExtensionContext): void {
 				steps.push(`simulation ${sim?.status ?? 'not run'}`);
 				simOk = sim?.status === 'passed' || sim?.status === 'inconclusive';
 			}
+			// Formal runs when silicon.json configures it; a counterexample stops the flow like a failing testbench.
+			if (simOk && s.project.config.formal) {
+				const formal = await formalAndNotify(true);
+				steps.push(`formal ${formal?.status ?? 'not run'}`);
+				simOk = formal?.status === 'passed' || formal?.status === 'inconclusive';
+			}
 			if (simOk) {
 				const synth = await runJob('synth');
 				steps.push(`synthesis ${synth?.status ?? 'not run'}`);
@@ -425,16 +622,19 @@ export function activate(context: vscode.ExtensionContext): void {
 					if (s.project.config.physical && eq?.status !== 'failed') {
 						const pnr = await runJob('pnr', { basedOn: synth, pnr: {} });
 						steps.push(`place & route ${pnr?.status ?? 'not run'}`);
-						if (pnr) {
-							panels.showPhysicalReport(s, pnr);
+						if (pnr && fs.existsSync(path.join(s.runDir(pnr.id), PNR_DIR, '6_final.gds'))) {
+							const verify = await runJob('verify', { basedOn: pnr });
+							steps.push(`physical verification ${verify?.status ?? 'not run'}`);
 						}
+						cockpit.show('signoff');
 					} else {
-						panels.showSynthesisReport(s, synth);
+						cockpit.show('synth');
 					}
 				}
 			}
 		}
-		const ok = steps.every(x => /passed$/.test(x));
+		// Verification of a platform without an LVS deck is inconclusive, which does not stop the flow.
+		const ok = steps.every(x => /passed$/.test(x) || x === 'physical verification inconclusive');
 		const text = `Flow ${ok ? 'complete' : 'stopped'}: ${steps.join(' → ')}`;
 		(ok ? vscode.window.showInformationMessage(text, 'Export Bundle') : vscode.window.showWarningMessage(text, 'Show Runs')).then(a => {
 			if (a === 'Export Bundle') {
@@ -451,15 +651,16 @@ export function activate(context: vscode.ExtensionContext): void {
 			panels.showWaveform(requireStore(), run);
 		}
 	});
-	command('siliconStudio.showSchematic', async (arg?: unknown, view?: 'gate' | 'rtl') => {
+	command('siliconStudio.showSchematic', async (arg?: unknown, view?: 'gate' | 'logic' | 'rtl') => {
 		const run = resolveRun(arg, 'synth', r => r.status === 'passed');
 		if (!run || run.kind !== 'synth') {
 			throw new UserError('No synthesis run with a netlist yet — run "Silicon Studio: Synthesize" first.');
 		}
 		if (!view) {
 			const pick = await vscode.window.showQuickPick([
-				{ label: 'Gate-level netlist', description: 'after technology mapping', view: 'gate' as const },
-				{ label: 'RTL', description: 'elaborated design before synthesis', view: 'rtl' as const },
+				{ label: 'Gate-level netlist', description: 'standard cells after technology mapping', view: 'gate' as const },
+				{ label: 'Logic', description: 'technology-independent gates and flip-flops, one per bit', view: 'logic' as const },
+				{ label: 'RTL', description: 'elaborated design before synthesis (word-level)', view: 'rtl' as const },
 			], { placeHolder: 'Which schematic?' });
 			view = pick?.view;
 		}
@@ -526,10 +727,11 @@ export function activate(context: vscode.ExtensionContext): void {
 		const show = result.warnings.length ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
 		show(msg, 'Reveal').then(a => a && vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(result.file)));
 	});
-	command('siliconStudio.selectTop', async () => {
+	command('siliconStudio.selectTop', async (name?: unknown) => {
 		const s = requireStore();
 		const modules = declaredModules(s.project);
-		const picked = await vscode.window.showQuickPick(modules.map(m => ({ label: m, description: m === s.project.config.top ? 'current top' : undefined })), { placeHolder: 'Select the top-level module' });
+		// the "Set as Top" code lens passes the module name
+		const picked = typeof name === 'string' && modules.includes(name) ? { label: name } : await vscode.window.showQuickPick(modules.map(m => ({ label: m, description: m === s.project.config.top ? 'current top' : undefined })), { placeHolder: 'Select the top-level module' });
 		if (picked && picked.label !== s.project.config.top) {
 			const config = JSON.parse(fs.readFileSync(s.project.configPath, 'utf8'));
 			config.top = picked.label;
@@ -555,8 +757,8 @@ export function activate(context: vscode.ExtensionContext): void {
 		tools.invalidate();
 		await detectTools();
 		const items = Object.values(toolInfo!).map(t => ({
-			label: `${t.mode === 'unavailable' ? '$(error)' : t.mode === 'wasm' ? '$(globe)' : '$(check)'} ${t.name}`,
-			description: t.mode === 'unavailable' ? 'unavailable' : `${t.mode === 'wasm' ? 'WebAssembly (local, no install)' : 'native'} · ${t.version}`,
+			label: `${t.mode === 'unavailable' ? (OPTIONAL_TOOLS.includes(t.name) ? '$(circle-slash)' : '$(error)') : t.mode === 'wasm' ? '$(globe)' : '$(check)'} ${t.name}`,
+			description: t.mode === 'unavailable' ? `unavailable${OPTIONAL_TOOLS.includes(t.name) ? ' (optional)' : ''}` : `${t.mode === 'wasm' ? 'WebAssembly (local, no install)' : 'native'} · ${t.version}`,
 			detail: t.detail,
 		}));
 		vscode.window.showQuickPick(items, { title: 'Silicon Studio Engines', placeHolder: 'Execution environment used for jobs (configure under Settings › Silicon Studio)' });
@@ -567,6 +769,23 @@ export function activate(context: vscode.ExtensionContext): void {
 		await Promise.all([detectTools(), loadStore()]);
 	});
 	command('siliconStudio.openProjectConfig', () => vscode.window.showTextDocument(vscode.Uri.file(requireStore().project.configPath)));
+	command('siliconStudio.openCockpit', (tab?: CockpitTab, shell?: ShellKind) => cockpit.show(typeof tab === 'string' ? tab : undefined, shell));
+	command('siliconStudio.timing.open', () => cockpit.show('timing'));
+	command('siliconStudio.verify', async () => {
+		const s = requireStore();
+		const pnr = latestPnr(s, r => fs.existsSync(path.join(s.runDir(r.id), PNR_DIR, '6_final.gds')));
+		if (!pnr) {
+			const a = await vscode.window.showWarningMessage('Physical verification checks a GDSII file: run place and route through signoff first.', 'Run Place & Route');
+			if (a) {
+				await runPnr({});
+			}
+			return;
+		}
+		const run = await runJob('verify', { basedOn: pnr });
+		if (run) {
+			notify(run, ['Open Cockpit']).then(a => a && cockpit.show('signoff'));
+		}
+	});
 
 	// ---- physical implementation (OpenROAD) ---------------------------------------------------
 
@@ -781,6 +1000,57 @@ export function activate(context: vscode.ExtensionContext): void {
 		vscode.window.setStatusBarMessage(`Opening ${PNR_LABEL[stage]} in the OpenROAD GUI…`, 5000);
 	});
 
+	/** Installs the missing engines (or everything) with scripts/setup-eda-tools.sh in a visible terminal; engines are re-detected when it ends. */
+	command('siliconStudio.setupTools', async () => {
+		const script = path.join(context.extensionPath, 'scripts', 'setup-eda-tools.sh');
+		const brew = ['/opt/homebrew/bin/brew', '/usr/local/bin/brew'].some(b => fs.existsSync(b));
+		if (!brew) {
+			const a = await vscode.window.showWarningMessage('Setting up the tools needs Homebrew. Install it from brew.sh (one Terminal command), then run Set Up Tools again.', 'Open brew.sh');
+			if (a) {
+				vscode.env.openExternal(vscode.Uri.parse('https://brew.sh'));
+			}
+			return;
+		}
+		// Fresh detection first, so only what is really missing is offered.
+		tools.invalidate();
+		await detectTools();
+		const t = toolInfo!;
+		const orfs = orfsSetup(t);
+		const missing = new Set<string>();
+		const need = (cond: boolean, ...steps: string[]) => cond && steps.forEach(s => missing.add(s));
+		need(['yosys', 'iverilog', 'vvp', 'verilator', 'make'].some(n => t[n as ToolName].mode !== 'native'), 'brew');
+		need(t.klayout.mode !== 'native', 'pyklayout');
+		need(t.openroad.mode !== 'native', 'openroad');
+		need(t.klayoutApp.mode !== 'native', 'brew', 'klayout');
+		need(t.magic.mode !== 'native', 'brew', 'magic', 'pdk');
+		need(t.netgen.mode !== 'native', 'brew', 'netgen', 'pdk');
+		need(!orfs.ok && orfs.mode === 'local', 'orfs');
+		const order = ['brew', 'pyklayout', 'openroad', 'klayout', 'magic', 'netgen', 'pdk', 'orfs'];
+		const steps = order.filter(s => missing.has(s));
+		const choice = await vscode.window.showQuickPick([
+			...(steps.length ? [{ label: `$(cloud-download) Install Missing Engines`, detail: `Steps: ${steps.join(', ')}`, steps }] : []),
+			{ label: '$(tools) Install or Repair Everything', detail: 'Every step; whatever is already installed is kept. KLayout, Magic and Netgen build from source (10–15 minutes the first time).', steps: [] as string[] },
+		], { title: 'Set Up Silicon Studio Tools', placeHolder: steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'} needed for the missing engines` : 'All engines are installed' });
+		if (!choice) {
+			return;
+		}
+		const terminal = vscode.window.createTerminal({ name: 'Silicon Studio Setup', iconPath: new vscode.ThemeIcon('tools') });
+		terminal.show();
+		// bash explicitly: the script may have lost its executable bit when the app was packaged.
+		terminal.sendText(`bash "${script}" ${choice.steps.join(' ')}`);
+		// The script touches ~/.silicon-studio/tools/.setup-stamp when it ends (also after failed steps); closing the terminal also refreshes.
+		const redetect = () => { tools.invalidate(); detectTools(); };
+		const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(USER_TOOLS), '.setup-stamp'));
+		const subs = [watcher, watcher.onDidCreate(redetect), watcher.onDidChange(redetect)];
+		subs.push(vscode.window.onDidCloseTerminal(closed => {
+			if (closed === terminal) {
+				subs.forEach(d => d.dispose());
+				redetect();
+			}
+		}));
+		context.subscriptions.push(...subs);
+	});
+
 	/** Creates the per-user KLayout Python environment used for the GDSII merge, in a visible terminal. */
 	command('siliconStudio.setupKlayout', async () => {
 		const python = ['/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3'].find(p => fs.existsSync(p)) ?? 'python3';
@@ -797,7 +1067,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
 	// ---- Synopsys-style shells (DC / ICC2 / PrimeTime) ------------------------------------------
 
-	function shellOptions(kind: ShellKind, script?: string): vscode.TerminalOptions {
+	/** How a shell starts: the engine (yosys or openroad), its shell script and the platform environment. */
+	function shellLaunch(kind: ShellKind, script?: string): ShellLaunch {
 		const t = toolInfo;
 		const tool = kind === 'dc' ? t?.yosys : t?.openroad;
 		if (!tool || tool.mode !== 'native') {
@@ -814,11 +1085,10 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 		const shellScript = path.join(context.extensionPath, 'shells', SHELLS[kind].script);
 		return {
-			name: SHELLS[kind].name,
-			shellPath: tool.command,
-			shellArgs: kind === 'dc' ? ['-q', '-c', shellScript] : ['-no_init', '-no_splash', shellScript],
+			command: tool.command,
+			args: kind === 'dc' ? ['-q', '-c', shellScript] : ['-no_init', '-no_splash', shellScript],
 			cwd: store?.project.root,
-			iconPath: new vscode.ThemeIcon(kind === 'dc' ? 'circuit-board' : kind === 'icc2' ? 'layout' : 'watch'),
+			prompt: SHELLS[kind].prompt,
 			env: {
 				SILICON_PLATFORM_TCL: platformTcl,
 				SILICON_OPENROAD: t?.openroad.mode === 'native' ? t.openroad.command : '',
@@ -830,10 +1100,23 @@ export function activate(context: vscode.ExtensionContext): void {
 		};
 	}
 
+	function shellOptions(kind: ShellKind, script?: string): vscode.TerminalOptions {
+		const l = shellLaunch(kind, script);
+		return {
+			name: SHELLS[kind].name,
+			shellPath: l.command,
+			shellArgs: l.args,
+			cwd: l.cwd,
+			iconPath: new vscode.ThemeIcon(kind === 'dc' ? 'circuit-board' : kind === 'icc2' ? 'layout' : 'watch'),
+			env: l.env,
+		};
+	}
+
+	// The shell commands open the cockpit's GUI shells; the terminal "+" menu still offers them as terminals.
 	for (const kind of Object.keys(SHELLS) as ShellKind[]) {
 		command(`siliconStudio.shell.${kind}`, async () => {
 			toolInfo = await tools.resolve();
-			vscode.window.createTerminal(shellOptions(kind)).show();
+			cockpit.show('shells', kind);
 		});
 		context.subscriptions.push(vscode.window.registerTerminalProfileProvider(`siliconStudio.${kind}Shell`, {
 			provideTerminalProfile: async () => {
@@ -842,6 +1125,13 @@ export function activate(context: vscode.ExtensionContext): void {
 			},
 		}));
 	}
+	command('siliconStudio.shell.terminal', async () => {
+		const picked = await vscode.window.showQuickPick((Object.keys(SHELLS) as ShellKind[]).map(k => ({ label: SHELLS[k].name, shell: k })), { placeHolder: 'Open which shell in a terminal?' });
+		if (picked) {
+			toolInfo = await tools.resolve();
+			vscode.window.createTerminal(shellOptions(picked.shell)).show();
+		}
+	});
 	command('siliconStudio.shell.runScript', async (uri?: vscode.Uri) => {
 		const file = uri?.fsPath ?? vscode.window.activeTextEditor?.document.uri.fsPath;
 		if (!file || !/\.(tcl|sdc)$/i.test(file)) {
@@ -850,11 +1140,19 @@ export function activate(context: vscode.ExtensionContext): void {
 		await vscode.window.activeTextEditor?.document.save();
 		const guess: ShellKind = /icc2|pnr|place|route|floorplan/i.test(path.basename(file)) ? 'icc2' : /pt|sta|timing/i.test(path.basename(file)) ? 'pt' : 'dc';
 		const kinds = (Object.keys(SHELLS) as ShellKind[]).sort((x, y) => (x === guess ? -1 : y === guess ? 1 : 0));
-		const items: (vscode.QuickPickItem & { shell: ShellKind })[] = kinds.map(k => ({ label: SHELLS[k].name, shell: k }));
+		const items: (vscode.QuickPickItem & { shell?: ShellKind; terminal?: boolean })[] = [
+			...kinds.map(k => ({ label: SHELLS[k].name, description: 'cockpit', shell: k })),
+			...kinds.map(k => ({ label: `${SHELLS[k].name} in a terminal`, shell: k, terminal: true })),
+		];
 		const picked = await vscode.window.showQuickPick(items, { placeHolder: `Run ${path.basename(file)} in…` });
-		if (picked) {
-			toolInfo = await tools.resolve();
+		if (!picked?.shell) {
+			return;
+		}
+		toolInfo = await tools.resolve();
+		if (picked.terminal) {
 			vscode.window.createTerminal(shellOptions(picked.shell, file)).show();
+		} else {
+			await cockpit.runInShell(picked.shell, `source {${file}}`);
 		}
 	});
 
@@ -893,6 +1191,21 @@ export function activate(context: vscode.ExtensionContext): void {
 		}),
 		{ dispose: () => { clearTimeout(lintTimer); clearTimeout(refreshTimer); store?.dispose(); } },
 	);
+
+	// ---- feature modules ----------------------------------------------------------------------
+
+	const services: StudioServices = {
+		context,
+		store: () => store,
+		tools: () => toolInfo,
+		running: () => current?.kind,
+		runJob: kind => runJob(kind),
+		onDidChange: changed.event,
+		log: line => output.appendLine(line),
+	};
+	home = registerHome(services);
+	registerAssistant(services);
+	registerVerilogLanguage(services);
 
 	detectTools();
 	loadStore();

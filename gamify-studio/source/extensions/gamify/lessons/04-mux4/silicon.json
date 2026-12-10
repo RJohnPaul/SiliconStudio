@@ -1,0 +1,23 @@
+{
+	"id": "",
+	"name": "04-mux4",
+	"top": "mux4",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/mux4_tb.v"
+		],
+		"top": "mux4_tb",
+		"timeoutSeconds": 30,
+		"expectedOutput": "tb/mux4_tb.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true
+	}
+}

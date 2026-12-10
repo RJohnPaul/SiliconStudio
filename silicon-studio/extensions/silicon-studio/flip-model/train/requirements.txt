@@ -1,0 +1,12 @@
+# Python venv for training and conversion (Apple Silicon). Exact versions used for silicon-flip.
+mlx==0.32.5
+mlx-metal==0.32.5
+mlx-lm==0.32.2
+transformers==5.27.0
+safetensors==0.8.0
+sentencepiece==0.2.3
+protobuf==7.37.0
+numpy==2.5.5
+# GGUF conversion (llama.cpp convert_hf_to_gguf.py at 39e0748777b8a47d1cf513f5f094fe7fc27f62df)
+torch==2.15.0
+gguf==0.19.0

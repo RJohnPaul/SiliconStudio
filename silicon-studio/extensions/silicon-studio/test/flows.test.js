@@ -165,6 +165,17 @@ endmodule
 	store.markInterrupted();
 	assert.strictEqual(store.get(crashed.id).status, 'error');
 
+	// 8b. Waveform value changes (testbench.forces / clocks) override the testbench without editing it: holding the
+	// PWM in reset makes the self-checking testbench fail; a bad entry is refused before simulating.
+	const forced = newProject('forces', dir => editConfig(dir, c => {
+		c.testbench.forces = [{ signal: 'pwm_tb.rst', atNs: 0, value: "1'b1" }];
+		c.testbench.clocks = [{ signal: 'pwm_tb.clk', periodNs: 8 }];
+	}));
+	const forcedSim = await run(forced, 'sim');
+	assert.deepStrictEqual([forcedSim.status, forcedSim.notes.some(n => n.startsWith('Waveform edits applied: 1 value change(s), 1 clock'))], ['failed', true], forcedSim.summary);
+	editConfig(forced.project.root, c => { c.testbench.forces = [{ signal: 'pwm_tb.rst; $finish', atNs: 0, value: '1' }]; });
+	await assert.rejects(run(new RunStore(loadProject(forced.project.root), 'test'), 'sim'), UserError);
+
 	// 9. Without native Yosys the bundled WebAssembly build synthesizes the same design (PRD: no native install needed).
 	settings['yosys.engine'] = 'wasm';
 	const wasmFlows = new Flows({ extensionPath: ext, tools: new Tools(ext), output: { append() { }, appendLine() { } }, publish() { } });

@@ -178,6 +178,8 @@ export function physicalSynthScript(o: {
 		'delete t:$print',
 		'opt -purge',
 		`tee -q -o ${out('generic_stat.json')} stat -json`,
+		// Technology-independent gates (one cell per bit) for the "logic" schematic.
+		`write_json ${out('generic.json')}`,
 		...(p.adderMap ? ['extract_fa', `techmap -map ${quote(p.adderMap)}`, 'techmap', 'opt -fast -purge'] : []),
 		...(p.latchMap ? [
 			`dfflegalize ${mapModules(path.resolve(o.cwd ?? '.', p.latchMap)).map(m => `-cell ${m} x`).join(' ')} t:$_DLATCH_*`,

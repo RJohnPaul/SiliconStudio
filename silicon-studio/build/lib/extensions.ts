@@ -325,6 +325,24 @@ const excludedExtensions = [
 	'ms-vscode.node-debug2',
 ];
 
+/**
+ * Silicon Studio ships a focused set of built-in extensions: the chip-design extension plus what its users need around it
+ * (Git, JSON/Markdown/YAML/XML/Makefile/shell/Python/C++ editing, diffs, search, the terminal, image preview, themes).
+ * Language packs for unrelated stacks, debuggers, notebooks and the Microsoft/GitHub sign-in providers are left out.
+ */
+export const siliconStudioExtensions = new Set([
+	'silicon-studio',
+	// Themes and default layout. Declarative (no code), so they also apply in Restricted Mode, where silicon-studio is off.
+	'silicon-studio-theme',
+	// Flip (in silicon-studio) is the built-in, on-device assistant. Copilot chat still ships for people who want it,
+	// but silicon-studio hides it by default (configurationDefaults: chat.disableAIFeatures).
+	'copilot',
+	'configuration-editing', 'diff', 'git', 'git-base', 'merge-conflict', 'references-view', 'search-result', 'terminal-suggest',
+	'json', 'json-language-features', 'markdown-basics', 'markdown-language-features', 'yaml', 'xml', 'ini', 'make', 'shellscript', 'python', 'cpp', 'log',
+	'media-preview', 'simple-browser',
+	'theme-defaults', 'theme-seti', 'theme-modern-icons',
+]);
+
 const marketplaceWebExtensionsExclude = new Set([
 	'ms-vscode.node-debug',
 	'ms-vscode.node-debug2',
@@ -422,6 +440,7 @@ function doPackageLocalExtensionsStream(forWeb: boolean, native: boolean): Strea
 			})
 			.filter(({ name }) => native ? nativeExtensionsSet.has(name) : !nativeExtensionsSet.has(name))
 			.filter(({ name }) => excludedExtensions.indexOf(name) === -1)
+			.filter(({ name }) => siliconStudioExtensions.has(name))
 			.filter(({ name }) => builtInExtensions.every(b => b.name !== name))
 			.filter(({ manifestPath }) => (forWeb ? isWebExtension(require(manifestPath)) : true))
 	);

@@ -136,6 +136,67 @@ proc timing_metrics {} {
     hold_violations [sta::endpoint_violation_count min]
 }
 
+# Highest clock frequency every constrained clock still meets, in MHz.
+proc fmax_mhz {} {
+  set fmax ""
+  foreach clk [all_clocks] {
+    set period [sta::find_clk_min_period $clk 1]
+    if {$period <= 0} { continue }
+    set f [expr {1e-6 / $period}]
+    if {$fmax eq "" || $f < $fmax} { set fmax $f }
+  }
+  return $fmax
+}
+
+proc json_string {s} { return "\"[string map {\\ \\\\ \" \\\" \n \\n \r \\r \t \\t} $s]\"" }
+
+# OpenSTA's report_checks JSON (one "key": "value" per line) leaves quotes inside names unescaped, and an
+# escaped Verilog identifier may hold one (\a"b ): escape them so the file stays valid JSON.
+proc sta_json {json} {
+  set lines {}
+  foreach line [split $json \n] {
+    if {[regexp {^(\s*"\w+": ")(.*)(",?)$} $line - key value end]} {
+      set line "$key[string map {\" \\\"} $value]$end"
+    }
+    lappend lines $line
+  }
+  return [join $lines \n]
+}
+
+# Writes report_dir/<file> for the cockpit's Timing tab (src/timing.ts): the worst setup and hold
+# paths (OpenSTA report_checks JSON, times in seconds), the fanout of their nets, the clocks,
+# the timing metrics and every constrained endpoint's worst setup slack (ns, worst first, capped).
+proc write_timing_json {file {setup_paths 50} {hold_paths 20} {max_endpoints 5000}} {
+  set empty "{\"checks\": \[\]}"
+  foreach {key delay count} [list setup max $setup_paths hold min $hold_paths] {
+    tee -quiet -variable json [list report_checks -path_delay $delay -format json -group_path_count $count -sort_by_slack]
+    set paths($key) [expr {[string trim $json] eq "" ? $empty : [sta_json $json]}]
+  }
+  set fanout {}
+  foreach {- name} [regexp -all -inline {"net": "([^"\\]*)"} "$paths(setup)$paths(hold)"] {
+    if {[dict exists $fanout $name]} { continue }
+    set net [get_nets -quiet $name]
+    if {[llength $net] != 1} { continue }
+    dict set fanout $name [expr {[llength [get_pins -quiet -of_objects $net -filter direction==input]] \
+      + [llength [get_ports -quiet -of_objects $net -filter direction==output]]}]
+  }
+  set ends {}
+  foreach pe [lrange [find_timing_paths -path_delay max -group_path_count $max_endpoints -endpoint_path_count 1 -sort_by_slack] 0 [expr {$max_endpoints - 1}]] {
+    lappend ends "\[[json_string [get_full_name [get_property $pe endpoint]]],[json_number [get_property $pe slack]]\]"
+  }
+  set clocks {}
+  foreach clk [all_clocks] {
+    lappend clocks "{\"name\": [json_string [get_name $clk]], \"period_ns\": [json_number [get_property $clk period]]}"
+  }
+  set metrics {}
+  foreach {key value} [concat [timing_metrics] [list fmax_mhz [fmax_mhz]]] { lappend metrics "[json_string $key]: [json_number $value]" }
+  set items {}
+  dict for {name count} $fanout { lappend items "[json_string $name]: $count" }
+  set f [open [file join $::cfg(report_dir) $file] w]
+  puts $f "{\"version\": 1, \"stage\": [json_string $::stage], \"clocks\": \[[join $clocks ,]\],\n\"metrics\": {[join $metrics ", "]},\n\"setup\": $paths(setup),\n\"hold\": $paths(hold),\n\"fanout\": {[join $items ", "]},\n\"endpoints\": \[[join $ends ,]\]}"
+  close $f
+}
+
 proc timing_reports {} {
   return {
     {report_tns -digits 3}

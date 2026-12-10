@@ -1,11 +1,12 @@
 """Merge a routed DEF with the standard-cell GDS into one GDSII file.
 
 usage: python def2gds.py --platform-tcl-json <platform.json> --def <6_final.def>
-                         --out <6_final.gds> [--top <name>]
+                         --out <6_final.gds> [--top <name>] [--oas <6_final.oas>]
 
 Uses the KLayout Python module (import klayout.db), not the KLayout app. The DEF
 is read through the platform's KLayout tech file (layer map) with the platform
 LEFs; the LEF placeholder cells are then emptied and filled from the cell GDS.
+--oas also writes the merged layout as OASIS.
 Exit code 1 when a placed cell has no GDS, a cell is orphaned, or on any error.
 
 Adapted from OpenROAD-flow-scripts flow/util/def2stream.py (BSD-3-Clause,
@@ -20,7 +21,7 @@ import sys
 import klayout.db as db
 
 
-def merge(platform_json, def_file, out_file, top_name=None):
+def merge(platform_json, def_file, out_file, top_name=None, oas_file=None):
     plat_dir = os.path.dirname(os.path.abspath(platform_json))
     with open(platform_json, encoding='utf-8') as f:
         plat = json.load(f)
@@ -68,6 +69,11 @@ def merge(platform_json, def_file, out_file, top_name=None):
     options = db.SaveLayoutOptions()
     options.gds2_write_timestamps = False
     merged.write(out_file, options)
+    if oas_file:
+        oas = db.SaveLayoutOptions()
+        oas.format = 'OASIS'
+        merged.write(oas_file, oas)
+        print(f'[INFO] wrote {oas_file}')
     instances = sum(1 for _ in merged.cell(top_name).each_inst())
     print(f'[INFO] wrote {out_file}: top {top_name}, {instances} instances, {merged.cells()} cells, {errors} errors')
     return errors
@@ -79,9 +85,10 @@ def main():
     parser.add_argument('--def', dest='def_file', required=True, help='routed DEF (6_final.def)')
     parser.add_argument('--out', required=True, help='output GDS path')
     parser.add_argument('--top', help='top cell name (default: the DEF design)')
+    parser.add_argument('--oas', help='also write the merged layout to this OASIS path')
     args = parser.parse_args()
     try:
-        errors = merge(args.platform_tcl_json, args.def_file, args.out, args.top)
+        errors = merge(args.platform_tcl_json, args.def_file, args.out, args.top, args.oas)
     except Exception as e:  # noqa: BLE001 - report any reader/writer failure as exit 1
         print(f'[ERROR] {e}')
         return 1

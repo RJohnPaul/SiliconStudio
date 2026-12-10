@@ -1,0 +1,20 @@
+# silicon-flip: Flip's own model for Silicon Studio (Qwen3-1.7B, Apache-2.0, LoRA fine-tuned). See flip-model/README.md.
+# The template must render exactly what models/base/chat_template.jinja renders in training (checked by train/parity.js).
+FROM ./silicon-flip.gguf
+TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ if eq .Role "assistant" }}<think>
+
+</think>
+
+{{ end }}{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+<think>
+
+</think>
+
+"""
+PARAMETER stop <|im_end|>
+PARAMETER stop <|im_start|>
+PARAMETER temperature 0.2
+PARAMETER num_ctx 8192
+LICENSE """Apache License 2.0. silicon-flip is a fine-tune of Qwen/Qwen3-1.7B (Apache-2.0, Copyright Alibaba Cloud). See LICENSE in this folder."""

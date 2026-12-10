@@ -1,0 +1,23 @@
+{
+	"id": "",
+	"name": "01-gates",
+	"top": "gates",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/gates_tb.v"
+		],
+		"top": "gates_tb",
+		"timeoutSeconds": 30,
+		"expectedOutput": "tb/gates_tb.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true
+	}
+}

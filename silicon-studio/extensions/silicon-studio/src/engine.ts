@@ -11,7 +11,8 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import { CONFIG_FILE, Project, ProjectConfig, RunKind, toPosix } from './project';
 
-export type ToolName = 'yosys' | 'iverilog' | 'vvp' | 'verilator' | 'openroad' | 'klayout';
+/** klayout is the KLayout Python module (GDSII merge); klayoutApp the KLayout executable that runs DRC/LVS decks. */
+export type ToolName = 'yosys' | 'iverilog' | 'vvp' | 'verilator' | 'openroad' | 'klayout' | 'klayoutApp' | 'magic' | 'netgen' | 'make' | 'docker';
 
 export interface ToolInfo {
 	name: ToolName;
@@ -23,7 +24,18 @@ export interface ToolInfo {
 	detail: string;
 }
 
-const VERSION_ARGS: Record<Exclude<ToolName, 'klayout'>, string> = { yosys: '-V', iverilog: '-V', vvp: '-V', verilator: '--version', openroad: '-version' };
+type Probed = Exclude<ToolName, 'klayout'>;
+const VERSION_ARGS: Record<Probed, string[]> = {
+	yosys: ['-V'], iverilog: ['-V'], vvp: ['-V'], verilator: ['--version'], openroad: ['-version'],
+	klayoutApp: ['-v'], magic: ['-dnull', '-noconsole', '--version'], netgen: ['-batch'], make: ['--version'], docker: ['--version'],
+};
+/** Setting (siliconStudio.tools.<key>) and default command of tools whose name is not their executable. */
+const COMMAND: Partial<Record<Probed, { setting: string; command: string }>> = {
+	klayoutApp: { setting: 'klayoutPath', command: 'klayout' },
+	make: { setting: 'makePath', command: 'gmake' },
+};
+/** Tools that no flow step requires; missing ones are only listed. */
+export const OPTIONAL_TOOLS: readonly ToolName[] = ['klayoutApp', 'magic', 'netgen', 'make', 'docker'];
 /** Per-user tool installs (see the "Set Up GDSII Export" command); bundled tools live in <extension>/tools. */
 export const USER_TOOLS = path.join(os.homedir(), '.silicon-studio', 'tools');
 const EXTRA_PATHS = ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), 'oss-cad-suite', 'bin')];
@@ -52,10 +64,24 @@ function findExecutable(name: string, extraDirs: string[] = []): string | undefi
 
 function probeVersion(command: string, ...args: string[]): Promise<string | undefined> {
 	return new Promise(resolve => {
-		childProcess.execFile(command, args, { timeout: 15000 }, (err, stdout, stderr) => {
-			const first = `${stdout}\n${stderr}`.split('\n').map(l => l.trim()).find(l => l.length > 0);
+		let out = '';
+		let child: childProcess.ChildProcess;
+		try {
+			// stdin is /dev/null: tools that read commands (netgen -batch, magic) see end of input and exit.
+			child = childProcess.spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+		} catch {
+			resolve(undefined);
+			return;
+		}
+		const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
+		child.stdout?.on('data', d => out += d);
+		child.stderr?.on('data', d => out += d);
+		child.on('error', () => undefined);
+		child.on('close', code => {
+			clearTimeout(timer);
+			const first = out.split('\n').map(l => l.trim()).find(l => l.length > 0);
 			// Any failure (missing binary, broken install, crash) means unavailable, so the WebAssembly fallback can apply.
-			resolve(err ? undefined : first);
+			resolve(code === 0 ? first : undefined);
 		});
 	});
 }
@@ -76,14 +102,14 @@ export class Tools {
 
 	private async detect(): Promise<Record<ToolName, ToolInfo>> {
 		const config = vscode.workspace.getConfiguration('siliconStudio');
-		const names: Exclude<ToolName, 'klayout'>[] = ['yosys', 'iverilog', 'vvp', 'verilator', 'openroad'];
+		const names = Object.keys(VERSION_ARGS) as Probed[];
 		const result = {} as Record<ToolName, ToolInfo>;
 		// Tools bundled with the app live in <extension>/tools/bin (see scripts/silicon-studio.sh dmg).
 		const bundled = [path.join(this.extensionPath, 'tools', 'bin'), path.join(USER_TOOLS, 'bin')];
 		await Promise.all(names.map(async name => {
-			const configured = config.get<string>(`tools.${name}Path`) || name;
+			const configured = config.get<string>(`tools.${COMMAND[name]?.setting ?? `${name}Path`}`) || (COMMAND[name]?.command ?? name);
 			const exe = findExecutable(configured, bundled);
-			const version = exe ? await probeVersion(exe, VERSION_ARGS[name]) : undefined;
+			const version = exe ? await probeVersion(exe, ...VERSION_ARGS[name]) : undefined;
 			result[name] = exe && version
 				? { name, mode: 'native', command: exe, prefixArgs: [], version, detail: exe }
 				: { name, mode: 'unavailable', command: configured, prefixArgs: [], version: '', detail: `${configured} not found on PATH` };

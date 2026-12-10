@@ -54,6 +54,12 @@ export async function exportBundle(store: RunStore, extensionVersion: string): P
 	}
 	if (physical) {
 		runs.push(physical);
+		const verify = store.latest('verify', r => r.basedOn === physical.id);
+		if (verify) {
+			runs.push(verify);
+		} else {
+			warnings.push('No physical verification (DRC/LVS) of this layout is included.');
+		}
 	} else if (project.config.physical) {
 		warnings.push('No place-and-route run of this netlist is included (no GDSII).');
 	}
@@ -104,9 +110,11 @@ export async function exportBundle(store: RunStore, extensionVersion: string): P
 				add(path.join(dir, out.path), `simulation/${path.posix.basename(out.path)}`);
 			} else if (run.kind === 'equiv' && out.path.endsWith('.ys')) {
 				add(path.join(dir, out.path), 'reports/equiv/equiv.ys');
-			} else if (run.kind === 'pnr' && /^outputs\/pnr\/(6_final\.(gds|def|v|sdc|spef)|reports\/.*|images\/.*\.png)$/.test(out.path)) {
+			} else if (run.kind === 'pnr' && /^outputs\/pnr\/(6_final\.(gds|oas|def|v|sdc|spef)|reports\/.*|images\/.*\.png)$/.test(out.path)) {
 				const rel = out.path.slice('outputs/pnr/'.length);
 				add(path.join(dir, out.path), `physical/${rel}`);
+			} else if (run.kind === 'verify' && /\.(lyrdb|lvsdb|out|cir|cdl)$/.test(out.path)) {
+				add(path.join(dir, out.path), `physical/verification/${path.posix.basename(out.path)}`);
 			}
 		}
 		add(path.join(dir, 'run.json'), `runs/${run.id}.json`);
@@ -126,7 +134,7 @@ export async function exportBundle(store: RunStore, extensionVersion: string): P
 		'## Limitations',
 		'',
 		physical
-			? '- physical/ holds the OpenROAD place-and-route results (GDSII, DEF, final netlist, SPEF, reports, layout images). Routing DRC comes from the detailed router; no foundry DRC/LVS signoff was performed.'
+			? '- physical/ holds the place-and-route results (GDSII, OASIS, DEF, final netlist, SPEF, timing/power/IR-drop reports, layout images) and physical/verification/ the DRC/LVS reports. The decks are the open-source platform decks, not a foundry signoff.'
 			: '- This bundle stops at a synthesized gate-level netlist. No placement, routing, timing signoff, DRC or LVS was performed.',
 		'- A passing simulation is not proof of full functional correctness.',
 		'- Cell areas come from the configured liberty library; the bundled silicon_demo library is fictional and not foundry data.',
