@@ -1,8 +1,9 @@
-# silicon-flip: Flip's own model
+# Tapeout: Flip's own model
 
-`silicon-flip` is Qwen3-1.7B (Apache-2.0, revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) with a LoRA fine-tune
+**Tapeout** (`tapeout` in Ollama) is Silicon Studio's chip-design model: a 1.7B-parameter model built on the
+Qwen3-1.7B architecture (Apache-2.0, revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) with a LoRA fine-tune
 for Silicon Studio, served by Ollama as a Q4_K_M GGUF. It is the first model Flip tries. The extension ships it in
-`models/flip/` and **Install Flip's Model** runs `ollama create silicon-flip` from there.
+`models/flip/` and **Install Flip's Model** runs `ollama create tapeout` from there.
 
 None of this folder ships in the extension (`.vscodeignore`). Work files go to `$FLIP_WORK`, by default
 `<repo>/../.flip-work`.
@@ -16,11 +17,15 @@ None of this folder ships in the extension (`.vscodeignore`). Work files go to `
   permissive open-weight teacher, `qwen3:4b-instruct` (Apache-2.0), behind automatic checks (`data/teacher.js`).
   No answers were written by a closed model and none come from a model under a non-permissive license.
 - Every design is real: generated RTL (`corpus/`) that passes its self-checking testbench in Icarus and its formal
-  properties in Yosys, then the real lint and synth flows (`data/designs.js`).
-- Splits are by design. Whole families (Johnson, Gray, PWM) and a 10 % hash of the rest are test-only; prep refuses
-  any test design in training data.
-- The teacher's `/tb` testbenches never passed the checks (compile, PASS, compare outputs, FAIL on a mutant), so
-  there is no `/tb` training data; `/tb` relies on the base model.
+  properties in Yosys, then the real lint and synth flows (`data/designs.js`). Twenty families: counters
+  (`corpus/families/counters.js`: binary, up/down, BCD, Johnson, ring, Gray, LFSR, clock divider, PWM, timer) and
+  datapath and control (`corpus/families/datapath.js`: adder, multiplexer, priority encoder, comparator, parity,
+  ALU, shift register, edge detector, sequence detector, accumulator).
+- Splits are by design. Whole families (Johnson, Gray, PWM, comparator) and a 10 % hash of the rest are
+  test-only; prep refuses any test design in training data.
+- `/tb` answers are generated, not taught: a single-file testbench whose expected values come from the design's
+  reference model (`tbAnswer` in `data/build.js`). It is kept only if it PASSes in Icarus on the design and FAILs
+  on a one-edit mutant. The teacher's testbenches never passed those checks.
 
 ## Rebuild
 
@@ -29,54 +34,94 @@ Needs Apple Silicon, Node 24, Ollama, the EDA tools from `scripts/setup-eda-tool
 
 ```sh
 cd flip-model/data
-node designs.js 40 6          # designs + checks + lint/synth runs
+node designs.js 40 6          # designs + checks + lint/synth runs (add family,family to rebuild only those)
 node build.js                 # generated examples -> dataset/gen-{train,test}.jsonl
 node teacher.js 80            # teacher answers behind checks (Ollama)
-node prep.js                  # -> dataset/mlx/{train,valid}.jsonl; drop rows over 4000 tokens
+node prep.js                  # -> dataset/mlx/{train,valid}.jsonl
 
 cd $FLIP_WORK                 # stop Ollama models first: training and Ollama on the GPU at once crashes Metal
-MLX_MAX_OPS_PER_BUFFER=8 MLX_MAX_MB_PER_BUFFER=64 mlx_lm.lora -c <ext>/flip-model/train/lora.yaml
-mlx_lm.fuse --model models/base --adapter-path adapters/silicon-flip --save-path models/silicon-flip-fused --dequantize
-python llama.cpp/convert_hf_to_gguf.py models/silicon-flip-fused --outtype bf16 --outfile gguf/silicon-flip-bf16.gguf
-llama-quantize gguf/silicon-flip-bf16.gguf <ext>/models/flip/silicon-flip.gguf Q4_K_M
-cd <ext>/models/flip && ollama create silicon-flip -f Modelfile
+python <ext>/flip-model/train/fit.py 2048   # drop rows over 2048 tokens -> dataset/mlx-2048, lora-2048.yaml
+PYTORCH_ENABLE_MPS_FALLBACK=1 caffeinate -i -s python <ext>/flip-model/train/colab_train.py \
+  --data dataset/mlx-2048 --model models/base --out runs/tapeout --merge --resume   # ~7.5 h on an M2 Max
+python llama.cpp/convert_hf_to_gguf.py runs/tapeout/merged --outtype bf16 --outfile gguf/tapeout-bf16.gguf
+llama-quantize gguf/tapeout-bf16.gguf <ext>/models/flip/tapeout.gguf Q4_K_M
+cd <ext>/models/flip && ollama create tapeout -f Modelfile
 
-node flip-model/train/parity.js silicon-flip       # Ollama template == training template
+node flip-model/train/parity.js tapeout       # Ollama template == training template
 node flip-model/eval/eval.js qwen3:4b-instruct 6
-node flip-model/eval/eval.js silicon-flip 6
+node flip-model/eval/eval.js tapeout 6
 ```
 
 `models/base` is the base weights plus `chat_template.jinja`: the assistant turn always starts with an empty
 `<think></think>` block, the same as `train/Modelfile.in`, so training and serving see identical tokens.
 llama.cpp is `convert_hf_to_gguf.py` at `39e0748777b8a47d1cf513f5f094fe7fc27f62df`.
 
+## Training on Colab (or any CUDA GPU)
+
+MLX training crashes on this Mac (see Status), so `train/colab_train.py` runs the same training with PyTorch + PEFT:
+same base and revision, LoRA rank 16 on every attention and MLP projection (alpha 160 = MLX scale 10), dropout 0.05,
+AdamW 1e-4 with warmup and cosine decay to 1e-6, batch 1 × 8 accumulation, loss on answers only, rows over the token
+budget dropped. Prompts are tokenized up to the assistant's empty `<think></think>` block with
+`train/chat_template.jinja` (a copy of the one in `models/base`) and the answer is appended as generated tokens plus
+`<|im_end|>`, which is what Ollama renders and samples.
+
+1. On the Mac, in `$FLIP_WORK`: `python <ext>/flip-model/train/fit.py 2048`, then
+   `zip -j flip-data.zip dataset/mlx-2048/train.jsonl dataset/mlx-2048/valid.jsonl`.
+2. Open `train/tapeout_colab.ipynb` in Colab with a GPU runtime (T4 is enough), upload `flip-data.zip`, run all.
+   It fetches only `colab_train.py` and `chat_template.jinja` from GitHub.
+3. Bring back `merged/` (Drive is faster than the browser for 3.4 GB) and convert from step `convert_hf_to_gguf.py`
+   above; `mlx_lm.fuse` is not needed.
+
+The same script runs on Apple's MPS backend (`--model models/base`), in fp32: `--mps-bf16` was slower and ended
+with a worse validation loss on a 40-row test. It saves a checkpoint every 50 updates; `--resume` continues from it.
+This is how the shipped Tapeout was trained (free Colab sessions were reclaimed before the run could finish).
+
 ## Evaluation
 
 `eval/eval.js` runs the probe cases plus a sample of every kind from the held-out designs and checks each answer
 automatically: timing numbers must match the report, verdicts must match the slack, fixes appear only when timing
-fails, `/assert` properties must prove in Yosys and catch a mutant, edits must lint and keep every line they should.
+fails, `/assert` properties must prove in Yosys and catch a mutant, testbenches must PASS on the design and FAIL
+on a mutant, edits must lint and keep every line they should.
 Results go to `$FLIP_WORK/eval/<model>.json`.
 
-## Status and TODO (2026-12-11)
+## Status and TODO (2026-12-12)
 
-Done: corpus and checks, 239 designs (194 train / 45 test), generated dataset (2777 train / 136 valid rows after
-dropping rows over 4000 tokens), 78 teacher general answers, chat-template parity with Ollama (SAME), extension
-integration (`silicon-flip` first in `MODEL_PREFERENCE`, **Install Flip's Model** command, bundled Modelfile probe).
+Done:
 
-Blocked: LoRA training on the M2 Max (mlx 0.32.5, mlx-lm 0.32.2, macOS 15.7.4) dies with
-`[METAL] Command buffer execution failed: Internal Error (0000000e)` within the first 10 to 80 iterations.
-What was tried, all still failing on the 30 longest rows: batch 2 -> 1, `MLX_MAX_OPS_PER_BUFFER` 8 and 1,
-`MLX_DISABLE_COMPILE=1`, no gradient checkpointing, no wired-memory limit, `max_seq_length` 3072 and 2048.
-A 1024-token, 5-iteration run worked. 0x0e looks like the GPU watchdog, which fires while other apps (video
-playback, the IDE) render on the same GPU.
+- 613 designs (514 train / 99 test) in twenty families.
+- Dataset: 7,865 train and 408 valid rows over 21 kinds, including writing RTL from a spec (kept only if the
+  reference testbench passes), instantiation templates (Verilator-linted in a wrapper) and identity questions.
+  `fit.py 2048` keeps 6,743 / 357 rows.
+- Trained on the M2 Max with `colab_train.py` (MPS, fp32): 843 updates in 7.4 h, validation loss 2.65 -> 0.006.
+- Converted to Q4_K_M (1.1 GB) and created in Ollama as `tapeout`.
+- Parity: chat and raw-template output match on a cold model. `parity.js` can report DIFFERENT on its second
+  conversation when the model is warm (prompt cache), with the same token count.
 
-- [ ] Retry training with the Mac otherwise idle (no video, no Ollama model loaded), or upgrade mlx / mlx-lm.
-- [ ] If it still fails: `max_seq_length` 1024 with long rows split, or train on a rented GPU with the same data
-      (PEFT LoRA, same hyperparameters), then fuse and convert as below.
-- [ ] Fuse, convert to GGUF, quantize Q4_K_M, `ollama create silicon-flip`, run `train/parity.js`.
-- [ ] `eval/eval.js` for `qwen3:4b-instruct` and `silicon-flip`; ship only if silicon-flip is at least as good and
-      never contradicts computed facts.
-- [ ] Ship `models/flip/` (Modelfile from `train/Modelfile.in`, GGUF, Apache-2.0 LICENSE, model card); keep the
-      GGUF out of git (build artifact); update the Flip section of `SILICON_STUDIO.md`.
-- [ ] Put the real benchmark numbers on the landing page (`bench` data in the landing app).
-- [ ] `/tb` data: the teacher never passed the checks; consider a generator that inlines a short vector table.
+Held-out eval (`eval.js <model> 6`, 121 cases, all checked by programs):
+
+| Kind | tapeout | qwen3:4b-instruct |
+|---|---|---|
+| timing (numbers, verdict, fixes) | 38/38 | 25/38 |
+| write RTL from a spec | 4/6 | 0/6 |
+| instantiation template | 6/6 | 0/6 |
+| inline edit | 7/7 | 4/7 |
+| fix | 6/7 | 5/7 |
+| explain | 12/13 | 13/13 |
+| sdc, synth, lint, path, refusal | 26/27 | 26/27 |
+| testbench | 0/8 | 2/8 |
+| assert | 0/7 | 0/7 |
+| how-to | 0/2 | 0/2 |
+| **Total** | **99/121 (82 %)** | **75/121 (62 %)** |
+| Median answer time | 1.6 s | 4.8 s |
+
+Tapeout never contradicted a computed timing fact. MLX training still crashes this Mac with Metal error
+0000000e (mlx 0.32.5, mlx-lm 0.32.2, macOS 15.7.4), so MLX is not used.
+
+TODO:
+
+- [ ] `/tb`: answers have no testbench block or drive a wire from `initial`. More tb rows, or shorter ones
+      (many were dropped by the 2048-token cut).
+- [ ] `/assert`: properties prove but miss the mutant. Train on properties that pin the next state.
+- [ ] How-to: invents command ids (`siliconStudio.runPlaceAndRoute`). Add how-to rows built from `package.json`.
+- [ ] Ship `models/flip/` (Modelfile, GGUF, Apache-2.0 LICENSE, model card) in the packaged build; the GGUF stays
+      out of git.

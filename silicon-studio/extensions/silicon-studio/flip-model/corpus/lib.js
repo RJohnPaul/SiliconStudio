@@ -236,8 +236,11 @@ function pack(values) {
 	return `${w}'h${v.toString(16)}`;
 }
 
-/** The testbench (tb/<top>_tb.v) and its vector table (tb/<top>_vectors.vh) for the simulated vectors. */
-function testbench(design, vectors) {
+/**
+ * The testbench (tb/<top>_tb.v) and its vector table (tb/<top>_vectors.vh) for the simulated vectors.
+ * opts.inline: one self-contained file instead (the table written into the initial block), as /tb answers it.
+ */
+function testbench(design, vectors, opts = {}) {
 	const tb = `${design.top}_tb`;
 	const ins = design.ports.filter(p => p.dir === 'input' && p.role !== 'clk');
 	const outs = design.ports.filter(p => p.dir === 'output');
@@ -257,7 +260,7 @@ function testbench(design, vectors) {
 	const lines = [
 		'`timescale 1ns/1ps',
 		'',
-		`// Self-checking testbench for ${design.top}: applies ${n} vectors from ${design.top}_vectors.vh and compares every`,
+		`// Self-checking testbench for ${design.top}: applies ${n} vectors from ${opts.inline ? 'the table in the first initial block' : `${design.top}_vectors.vh`} and compares every`,
 		`// output with the reference model${design.clock ? ' one clock edge later' : ''}. Prints PASS or FAIL lines.`,
 		`module ${tb};`,
 		design.clock ? `\treg clk = 1'b0;` : undefined,
@@ -277,7 +280,7 @@ function testbench(design, vectors) {
 		design.clock ? '\talways #5 clk = ~clk;' : undefined,
 		'',
 		'\tinitial begin',
-		`\t\t\`include "${design.top}_vectors.vh"`,
+		...(opts.inline ? table.map(l => `\t\t${l}`) : [`\t\t\`include "${design.top}_vectors.vh"`]),
 		'\tend',
 		'',
 		'\tinitial begin',
@@ -302,6 +305,9 @@ function testbench(design, vectors) {
 		'endmodule',
 		'',
 	].filter(l => l !== undefined);
+	if (opts.inline) {
+		return { tb, n, text: lines.join('\n') };
+	}
 	return { tb, files: { [`tb/${tb}.v`]: lines.join('\n'), [`tb/${design.top}_vectors.vh`]: table.join('\n') + '\n' } };
 }
 

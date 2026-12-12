@@ -12,7 +12,7 @@ const columns = [
   {
     title: 'The model',
     links: [
-      { href: '#model', label: 'silicon-flip' },
+      { href: '#model', label: 'Tapeout' },
       { href: '#training', label: 'Training data' },
       { href: '#eval', label: 'Eval bar' },
     ],

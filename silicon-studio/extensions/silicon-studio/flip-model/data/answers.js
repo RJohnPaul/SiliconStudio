@@ -183,7 +183,12 @@ const roleText = {
 	clk: 'clock', rst: 'reset', en: 'count enable', up: 'count direction (1 up, 0 down)', q: 'current count / state', tc: 'terminal-count flag',
 	load: 'synchronous load strobe', d: 'load value', duty: 'duty-cycle setting', pwm: 'PWM output', tick: 'one-cycle strobe', irq: 'compare-match flag',
 	cmp: 'compare value', out: 'output',
+	a: 'operand A', b: 'operand B', cin: 'carry in', sum: 'sum', cout: 'carry out', sel: 'select', y: 'selected / result value',
+	req: 'request bits', idx: 'index of the winning request', valid: 'any request is set', eq: 'a equals b', lt: 'a is less than b', gt: 'a is greater than b',
+	data: 'data word', p: 'parity bit', op: 'operation select', zero: 'result is zero', din: 'data / serial input', sout: 'serial output',
+	sig: 'input signal', pulse: 'one-cycle edge pulse', det: 'pattern detected', clr: 'synchronous clear', acc: 'accumulated total',
 };
+const roleOf = p => roleText[p.role] ?? (/^d\d+$/.test(p.role) ? `data input ${p.role.slice(1)}` : p.comment ?? p.role);
 
 function explainAnswer(d, rtl, selection) {
 	const regs = [...rtl.matchAll(/^\s*(?:output\s+)?(?:reg|logic)\s*(\[[^\]]+\])?\s*(\w+)/gm)].map(m => ({ w: m[1], n: m[2] })).filter(r => r.n !== 'f_past_valid');
@@ -200,24 +205,26 @@ function explainAnswer(d, rtl, selection) {
 		return lines.join('\n');
 	}
 	lines.push(d.description, '');
-	lines.push('**Ports**', ...d.ports.map(p => `- ${tick(p.name)} (${p.dir}${p.w > 1 ? `, ${p.w} bits` : ''}): ${roleText[p.role] ?? p.comment ?? p.role}`), '');
+	lines.push('**Ports**', ...d.ports.map(p => `- ${tick(p.name)} (${p.dir}${p.w > 1 ? `, ${p.w} bits` : ''}): ${roleOf(p)}`), '');
 	lines.push('**Hardware**');
 	if (outRegs.length) {
 		lines.push(`- Registers: ${outRegs.map(p => `${tick(p.name)} (${p.w} flip-flop${p.w === 1 ? '' : 's'})`).join(', ')}${regs.length > outRegs.length ? ', plus internal state' : ''}, clocked on the rising edge of ${tick(d.clock)}.`);
 	}
-	lines.push(`- Reset: ${resetKind} on ${resetName}.`);
+	lines.push(d.reset ? `- Reset: ${resetKind} on ${resetName}.` : '- Combinational: no clock and no reset; the outputs follow the inputs.');
 	if (/`ifdef FORMAL/.test(rtl) && d.invariants?.length) {
 		lines.push('', '**Formal properties** (in the `ifdef FORMAL block, proven by Run Formal Verification)', ...d.invariants.map(t => `- ${t}`));
 	}
-	lines.push('', '**Risks**: none found. Clocked logic uses non-blocking assignments, each register has one driver, and there is a single clock domain.');
+	lines.push('', d.clock ? '**Risks**: none found. Clocked logic uses non-blocking assignments, each register has one driver, and there is a single clock domain.' : '**Risks**: none found. Every output is assigned on every path, so no latch is inferred.');
 	return lines.join('\n');
 }
 
 function assertAnswer(d, block) {
-	const props = [...block.matchAll(/\/\/ (.+)\n\t(?:always[^\n]*)/g)].map(m => m[1]).filter(t => !/^Formal properties/.test(t));
+	const props = [...block.matchAll(/\/\/ (.+)\n\t(?:always|wire)[^\n]*/g)].map(m => m[1]).filter(t => !/^Formal properties/.test(t));
 	return [
 		'```verilog', block, '```', '',
-		`Paste it just before \`endmodule\`, then click **Run Formal Verification**. The \`assume\` holds ${tick(d.reset.name)} ${d.reset.activeLow ? 'low' : 'high'} in the first cycle, since registers start at arbitrary values.`, '',
+		d.reset
+			? `Paste it just before \`endmodule\`, then click **Run Formal Verification**. The \`assume\` holds ${tick(d.reset.name)} ${d.reset.activeLow ? 'low' : 'high'} in the first cycle, since registers start at arbitrary values.`
+			: 'Paste it just before `endmodule`, then click **Run Formal Verification**. The design is combinational, so these are immediate assertions in `always @(*)`, checked for every input value.', '',
 		...props.map(t => `- ${t}`),
 	].join('\n');
 }

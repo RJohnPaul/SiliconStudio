@@ -1,4 +1,4 @@
-# Python venv for training and conversion (Apple Silicon). Exact versions used for silicon-flip.
+# Python venv for training and conversion (Apple Silicon). Exact versions used for tapeout.
 mlx==0.32.5
 mlx-metal==0.32.5
 mlx-lm==0.32.2

@@ -4,14 +4,14 @@ import { BorderBeam } from './ui/border-beam';
 import { NumberTicker } from './ui/number-ticker';
 import { FlipOrb } from './flip-orb';
 
-/** Counts from $FLIP_WORK (designs.json, dataset/mlx/stats.json) after the data build of 2026-12-11. */
+/** Counts from $FLIP_WORK (designs.json, dataset/mlx/stats.json) after the data build of 2026-12-12. */
 const stats = [
-  { tag: 'Designs', value: '239', label: 'each proven in simulation and formal before use' },
-  { tag: 'Examples', value: '2,777', label: 'built from the extension’s own prompts' },
-  { tag: 'Task kinds', value: '17', label: 'from /timing and /assert to inline edits' },
+  { tag: 'Designs', value: '613', label: 'each proven in simulation and formal before use' },
+  { tag: 'Examples', value: '7,865', label: 'built from the extension’s own prompts' },
+  { tag: 'Task kinds', value: '21', label: 'from /timing and /assert to writing RTL from a spec' },
   {
     tag: 'Held out',
-    value: '3',
+    value: '4',
     label: 'design families never seen in training, kept for the test',
   },
 ];
@@ -24,10 +24,10 @@ export function Model() {
     >
       <div className="main-container space-y-10 md:space-y-14">
         <SectionHeading
-          badge="silicon-flip"
+          badge="Tapeout · 1.7B"
           title="A model that knows the flow,"
           accent="small enough for your Mac."
-          text="Flip’s own model is tuned for one job: reading Silicon Studio’s reports and answering from them. It runs offline through Ollama on Apple Silicon."
+          text="Tapeout is Flip’s own model, built on the Qwen3-1.7B architecture and tuned for chip design: it answers from Silicon Studio’s reports, writes RTL from a spec and instantiation templates, and runs offline through Ollama on Apple Silicon."
         />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-12 lg:gap-8">
@@ -38,10 +38,10 @@ export function Model() {
               <div className="relative space-y-5">
                 <span className="border-accent/30 text-tagline-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-white/80">
                   <span className="bg-accent size-1.5 animate-pulse rounded-full" aria-hidden />
-                  In training
+                  Trained, 82 % on held-out tests
                 </span>
                 <h3 className="font-instrument-serif text-is-heading-4 max-w-[60%] text-white/92 sm:max-w-[22rem]">
-                  Qwen3-1.7B, fine-tuned for chip design
+                  Tapeout, fine-tuned for chip design
                 </h3>
                 <p className="text-tagline-1 max-w-[30rem] text-white/60">
                   A LoRA fine-tune on every layer of an Apache-2.0 base, quantized to run beside the
@@ -51,7 +51,7 @@ export function Model() {
               </div>
               <dl className="relative grid grid-cols-2 gap-x-6 gap-y-5 border-t border-white/10 pt-6">
                 {[
-                  ['Base', 'Qwen3-1.7B'],
+                  ['Architecture', 'Qwen3-1.7B'],
                   ['Licence', 'Apache-2.0'],
                   ['Runs on', 'Ollama, on-device'],
                   ['Answers from', 'your reports'],

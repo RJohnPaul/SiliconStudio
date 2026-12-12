@@ -166,7 +166,7 @@ async function capture(project, editor, act) {
 		options: { temperature: 0.2, num_ctx: 8192 },
 	});
 	server.close();
-	fs.writeFileSync(path.join(HERE, 'cases.json'), JSON.stringify(cases, null, 1));
+	fs.writeFileSync(path.join(HERE, 'cases.json'), JSON.stringify(cases, (k, v) => v instanceof RegExp ? String(v) : v, 1));
 	console.log(cases.map(c => `${c.id}: ${c.messages.length} msgs, ${c.messages.reduce((n, m) => n + m.content.length, 0)} chars`).join('\n'));
 	console.log('lint diags:', diags.map(d => d.message));
 })().catch(e => { console.error(e); process.exit(1); });

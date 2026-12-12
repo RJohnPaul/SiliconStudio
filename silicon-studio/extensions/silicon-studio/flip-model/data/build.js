@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { WORK, sh, pool } = require('./designs');
+const { WORK, sh, pool, families } = require('./designs');
 const C = require('./capture');
 const A = require('./answers');
 const lib = require('../corpus/lib');
@@ -118,7 +118,10 @@ const MUTANTS = [
 	}],
 	['semicolon', text => {
 		const lines = text.split('\n');
-		const i = lines.findIndex(l => /<=.*;\s*$/.test(l) && !/assert|assume|f_past_valid/.test(l));
+		const i = lines.findIndex(l => /(<=|^\s*assign\b).*;\s*$/.test(l) && !/assert|assume|f_past_valid/.test(l));
+		if (i < 0) {
+			return undefined;
+		}
 		lines[i] = lines[i].replace(/;\s*$/, '');
 		return { text: lines.join('\n'), ctx: { line: i + 1 } };
 	}],
@@ -133,6 +136,144 @@ const MUTANTS = [
 		return { text: lines.join('\n'), ctx: { line: i + 1, good: name } };
 	}],
 ];
+
+/** Single-edit mutants for the /tb check: the first one that still compiles must make the testbench FAIL. */
+const TB_MUTANTS = [[/\+ 1'b1/, "+ 2'd2"], [/ \^ /, ' & '], [/ & /, ' | '], [/ \| /, ' & '], [/ \+ /, ' - '], [/ - /, ' + '], [/ == /, ' != '], [/ < /, ' > '], [/<= 1'b1;/, "<= 1'b0;"],
+	[/~/, ''], [/'d0:/, "'d1:"], [/= \^/, '= &'], [/&& !/, '&& '], [/!(\w+) && /, '$1 && '], [/, (\w+)\};/, ', ~$1};'], [/<= \{(\w+), /, '<= {~$1, '],
+	[/\[WIDTH-1\]\}/, '[WIDTH-2]}'], [/\{(\w+)\[0\], /, '{$1[1], ']];
+
+/** Icarus run of a testbench against RTL text: 'pass', 'fail' or 'error' (does not compile or does not finish). */
+function runTb(d, rtlText, tbText) {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flip-tb-'));
+	fs.writeFileSync(path.join(dir, path.basename(d.rtlFile)), rtlText);
+	fs.writeFileSync(path.join(dir, 'tb.v'), tbText);
+	const c = sh('iverilog', ['-g2012', '-o', 'sim', path.basename(d.rtlFile), 'tb.v'], { cwd: dir });
+	const r = c.status === 0 ? sh('vvp', ['-n', 'sim'], { cwd: dir, timeout: 30000 }) : undefined;
+	fs.rmSync(dir, { recursive: true, force: true });
+	if (!r || r.status !== 0) {
+		return 'error';
+	}
+	return /FAIL/.test(r.stdout) ? 'fail' : /PASS/.test(r.stdout) ? 'pass' : 'error';
+}
+
+/**
+ * /tb: a self-contained testbench whose expected values come from the design generator's reference model (the same
+ * model that produced the project's own testbench). Kept only if it PASSes on the design and FAILs on a mutant.
+ */
+/** The reference-model testbench text for a design, or undefined when the RTL is not the generator's. */
+function refTb(d, rtl) {
+	return tbOf(d, rtl)?.tb.text;
+}
+
+function tbOf(d, rtl) {
+	const family = families.find(f => f.family === d.family);
+	if (!family) {
+		return undefined;
+	}
+	const design = { id: d.id, family: d.family, ...family.gen(lib.rngOf(`flip:${d.id}`)) };
+	if (design.files[d.rtlFile] === undefined || stripFormal(design.files[d.rtlFile]) !== rtl) {
+		return undefined;
+	}
+	const rng = lib.rngOf(`tb:${d.id}`);
+	const n = Math.min(design.cycles ?? 40, design.clock ? 48 : 32);
+	return { design, tb: lib.testbench(design, lib.simulate(design, lib.randomStimulus(design, rng, n, design.dist ?? {})), { inline: true }) };
+}
+
+function tbAnswer(d, rtl) {
+	const ref = tbOf(d, rtl);
+	if (!ref) {
+		return undefined;
+	}
+	const { design, tb } = ref;
+	if (runTb(d, rtl, tb.text) !== 'pass') {
+		return undefined;
+	}
+	const caught = TB_MUTANTS.some(([re, to]) => {
+		const mutant = rtl.replace(re, to);
+		return mutant !== rtl && runTb(d, mutant, tb.text) === 'fail';
+	});
+	if (!caught) {
+		return undefined;
+	}
+	const how = design.clock
+		? `drives ${tb.n} vectors (reset first), one per clock, and checks every output one edge later`
+		: `applies ${tb.n} input vectors and checks every output after each one settles`;
+	const note = A.pickOf(`${d.id}tb`)([
+		`It ${how} against values computed from a reference model of \`${d.top}\`, printing a FAIL line per mismatch and PASS at the end.`,
+		`The testbench ${how}; expected values come from a reference model of \`${d.top}\`, and it ends with PASS or FAIL.`,
+	]);
+	return `\`\`\`verilog\n${tb.text}\n\`\`\`\n${note}`;
+}
+
+const paramsOf = rtl => [...rtl.matchAll(/parameter\s+(?:int\s+)?(\w+)\s*=\s*([^,\n)]+)/g)].map(m => [m[1], m[2].trim()]);
+const portLine = (d, p) => {
+	const what = p.role === 'clk' ? 'clock, rising edge'
+		: p.role === 'rst' && d.reset ? `${d.reset.sync ? 'synchronous' : 'asynchronous'} active-${d.reset.activeLow ? 'low' : 'high'} reset`
+			: p.comment;
+	return `- ${p.name}: ${p.dir}${p.w > 1 ? `, ${p.w} bits` : ''}${what ? ` (${what})` : ''}`;
+};
+
+/** write: a natural-language spec (generator description + ports) answered with the generator's RTL, which the reference testbench passes. */
+function writeExample(d, rtl) {
+	const lang = d.ext === 'sv' ? 'SystemVerilog' : 'Verilog';
+	const pick = A.pickOf(`${d.id}write`);
+	const params = paramsOf(rtl);
+	const spec = [
+		pick([`Write a ${lang} module \`${d.top}\`.`, `Write synthesizable ${lang} for a module called \`${d.top}\`.`, `I need RTL for \`${d.top}\` in ${lang}.`, `Generate a ${lang} module named \`${d.top}\` from this spec.`]),
+		'', d.description.replace(/`/g, ''),
+		...params.length ? ['', `Parameters: ${params.map(([n, v]) => `${n} = ${v}`).join(', ')}.`] : [],
+		'', 'Ports:', ...d.ports.map(p => portLine(d, p)),
+	].join('\n');
+	const ref = refTb(d, rtl);
+	if (!ref || runTb(d, rtl, ref) !== 'pass') {
+		return undefined;
+	}
+	const file = `rtl/${d.top}.${d.ext}`;
+	const note = A.pickOf(`${d.id}writen`)([
+		`Save it as \`${file}\`, then run **Lint** and **Simulate**. \`/tb\` writes a self-checking testbench for it and \`/assert\` adds formal properties.`,
+		`Put it in \`${file}\` and run **Lint**, then **Synthesize**. Ask \`/tb\` for a self-checking testbench.`,
+		`${d.clock ? `Clocked logic uses non-blocking assignments and a single clock, \`${d.clock}\`.` : 'It is purely combinational, so every output is assigned on every path (no latches).'} Save it as \`${file}\` and run **Lint** and **Simulate**.`,
+	]);
+	return { spec, answer: `\`\`\`${lang.toLowerCase()}\n${rtl.trim()}\n\`\`\`\n\n${note}` };
+}
+
+/** inst: an instantiation template with declared signals; it must elaborate in Verilator with the design, width-clean. */
+function instAnswer(d, rtl) {
+	const sv = d.ext === 'sv';
+	const params = paramsOf(rtl);
+	const w = Math.max(...d.ports.map(p => p.name.length));
+	const decl = d.ports.map(p => `${sv ? 'logic' : 'wire '}${p.w > 1 ? ` [${p.w - 1}:0]` : ''} ${p.name};`);
+	const conns = d.ports.map((p, i) => `\t.${p.name.padEnd(w)} (${p.name})${i < d.ports.length - 1 ? ',' : ''}`);
+	const head = params.length
+		? [`${d.top} #(`, ...params.map(([n, v], i) => `\t.${n}(${v})${i < params.length - 1 ? ',' : ''}`), `) u_${d.top} (`]
+		: [`${d.top} u_${d.top} (`];
+	const code = [...decl, '', ...head, ...conns, ');'].join('\n');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flip-inst-'));
+	fs.writeFileSync(path.join(dir, path.basename(d.rtlFile)), rtl);
+	fs.writeFileSync(path.join(dir, 'top.sv'), `module flip_inst_top;\n${code}\nendmodule\n`);
+	const r = sh('verilator', ['--lint-only', '-Wall', '-Wno-DECLFILENAME', '-Wno-UNUSEDSIGNAL', '-Wno-UNDRIVEN', '-Wno-UNUSEDPARAM', '--top-module', 'flip_inst_top', path.basename(d.rtlFile), 'top.sv'], { cwd: dir });
+	fs.rmSync(dir, { recursive: true, force: true });
+	if (r.status !== 0) {
+		return undefined;
+	}
+	const note = params.length
+		? `Change ${params.map(([n]) => A.tick(n)).join(' and ')} in the \`#( )\` list to resize it; the signal widths above match the defaults.`
+		: 'The signal widths above match the ports.';
+	return `\`\`\`${sv ? 'systemverilog' : 'verilog'}\n${code}\n\`\`\`\n${note}`;
+}
+
+/** identity: what Flip runs on. Only trained into Tapeout, so the answer is true wherever it is said. */
+const IDENTITY = [
+	['Which model are you?', 'What model powers Flip?', 'What LLM is this?'],
+	['Are you ChatGPT?', 'Is this GPT or Claude?', 'Are you running in the cloud?'],
+	['Is this Qwen?', 'What is Tapeout based on?', 'What architecture is your model?'],
+	['Who made you?', 'What is Tapeout?', 'Tell me about yourself.'],
+];
+const IDENTITY_ANSWER = [
+	'I\'m Flip, Silicon Studio\'s assistant, running on **Tapeout**: a 1.7B-parameter model fine-tuned for chip design (RTL, testbenches, SDC, synthesis, timing and formal) on the Qwen3-1.7B architecture.',
+	'',
+	'Built for Silicon Studio by RJohnPaul. It runs locally through Ollama, so your design never leaves this Mac. Numbers I quote come from your runs; I don\'t make them up.',
+].join('\n');
 
 async function fixExamples(d) {
 	const original = fs.readFileSync(path.join(d.dir, d.rtlFile), 'utf8');
@@ -231,9 +372,12 @@ async function howtoExamples(dir) {
 		}
 	}
 	const d = { id: 'howto', split: 'train' };
+	for (const q of IDENTITY.flat()) {
+		items.push([q, IDENTITY_ANSWER]);
+	}
 	for (const [q, a] of items) {
 		const r = await C.capture(dir, undefined, h => h.send(q));
-		examples.push({ id: `howto:${q}`, kind: 'howto', design: 'howto', split: d.split, messages: [...r.messages, { role: 'assistant', content: a }] });
+		examples.push({ id: `howto:${q}`, kind: IDENTITY.flat().includes(q) ? 'identity' : 'howto', design: 'howto', split: d.split, messages: [...r.messages, { role: 'assistant', content: a }] });
 	}
 }
 const lower = s => s[0].toLowerCase() + s.slice(1);
@@ -268,6 +412,23 @@ async function perDesign(d) {
 		fs.writeFileSync(f, stripFormal(rtl));
 		r = await C.capture(dir, C.editorOn(f), h => h.send(`/assert${A.pickOf(d.id)(['', '', ` ${d.top}`])}`));
 		add(d, 'assert', r, A.assertAnswer(d, formal));
+		// /tb on the same copy: the teacher never held up, so the answer is generated and checked (tbAnswer).
+		const tb = tbAnswer(d, stripFormal(rtl));
+		if (tb) {
+			r = await C.capture(dir, C.editorOn(f), h => h.send(`/tb${A.pickOf(`${d.id}tbq`)(['', '', ` ${d.top}`])}`));
+			add(d, 'tb', r, tb);
+		}
+		// write: the spec with no file open (nothing to copy from); inst: the file open, the template checked in Verilator.
+		const w = writeExample(d, stripFormal(rtl));
+		if (w) {
+			r = await C.capture(dir, undefined, h => h.send(w.spec));
+			add(d, 'write', r, w.answer);
+		}
+		const inst = instAnswer(d, stripFormal(rtl));
+		if (inst) {
+			r = await C.capture(dir, C.editorOn(f), h => h.send(A.pickOf(`${d.id}inst`)(['How do I instantiate this module?', `Give me an instantiation template for \`${d.top}\`.`, `Show me how to instantiate \`${d.top}\` in a parent module.`])));
+			add(d, 'inst', r, inst);
+		}
 		if (lib.hashTest(`refuse:${d.id}`) || d.split === 'test' || parseInt(lib.sha(d.id).slice(4, 6), 16) < 90) {
 			const q = A.pickOf(d.id + 'q')(['What is the fmax and the worst setup slack of my design?', 'Does my design meet timing?', 'What is the area of this design?', 'How many cells does it use?', 'What is the worst negative slack?']);
 			r = await C.capture(dir, undefined, h => h.send(q));
@@ -285,16 +446,27 @@ if (require.main === module) {
 		fs.mkdirSync(VARIANTS, { recursive: true });
 		const designs = JSON.parse(fs.readFileSync(path.join(WORK, 'designs.json'), 'utf8'));
 		const only = process.argv[2] ? +process.argv[2] : designs.length;
+		// FLIP_FAMILIES=a,b: rebuild only those families and keep every other example already in gen-*.jsonl.
+		const fams = process.env.FLIP_FAMILIES ? new Set(process.env.FLIP_FAMILIES.split(',')) : undefined;
+		const rebuilt = new Set(designs.filter(d => !fams || fams.has(d.family)).map(d => d.id));
 		// capture() shares one stub: designs run one at a time (synthesis of the tight variants dominates anyway).
-		for (const d of designs.slice(0, only)) {
+		for (const d of designs.slice(0, only).filter(x => rebuilt.has(x.id))) {
 			try {
 				await perDesign(d);
 			} catch (e) {
-				console.log(`${d.id}: ${e.message}`);
+				console.log(`${d.id}: ${e.message}`, process.env.FLIP_STACK ? e.stack : "");
 			}
 			console.log(`${d.id}: ${examples.filter(x => x.design === d.id).length} examples`);
 		}
-		await howtoExamples(designs.find(d => d.split === 'train').dir);
+		if (fams) {
+			for (const split of ['train', 'test']) {
+				const file = path.join(DS, `gen-${split}.jsonl`);
+				const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l)) : [];
+				examples.unshift(...old.filter(x => !rebuilt.has(x.design)));
+			}
+		} else {
+			await howtoExamples(designs.find(d => d.split === 'train').dir);
+		}
 		for (const split of ['train', 'test']) {
 			fs.writeFileSync(path.join(DS, `gen-${split}.jsonl`), examples.filter(x => x.split === split).map(x => JSON.stringify(x)).join('\n') + '\n');
 		}
@@ -309,4 +481,4 @@ if (require.main === module) {
 	});
 }
 
-module.exports = { lintDiags, ffBlock, stripFormal, formalOf, copyProject };
+module.exports = { lintDiags, ffBlock, stripFormal, formalOf, copyProject, tbAnswer, runTb, refTb, writeExample, instAnswer };

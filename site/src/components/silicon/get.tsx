@@ -155,7 +155,7 @@ export function Get() {
               >
                 Ollama
               </a>{' '}
-              and click Install Flip&apos;s Model when silicon-flip is out. Until then, pull any
+              and click Install Flip&apos;s Model when Tapeout is out. Until then, pull any
               chat model, for example qwen3:4b-instruct.
             </p>
           </RevealAnimation>

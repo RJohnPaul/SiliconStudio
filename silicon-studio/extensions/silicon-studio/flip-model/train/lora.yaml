@@ -1,11 +1,11 @@
-# mlx_lm.lora config for silicon-flip (Qwen3-1.7B base, LoRA on every layer). Paths are relative to $FLIP_WORK.
+# mlx_lm.lora config for tapeout (Qwen3-1.7B base, LoRA on every layer). Paths are relative to $FLIP_WORK.
 # batch 1 x 8 accumulation: batch 2 at 4096 tokens hit a Metal command-buffer timeout on the M2 Max.
 # The LR schedule counts optimizer updates: 2720 iters / 8 = 340 (about one epoch).
 model: models/base
 train: true
 fine_tune_type: lora
 data: dataset/mlx
-adapter_path: adapters/silicon-flip
+adapter_path: adapters/tapeout
 mask_prompt: true
 num_layers: -1
 batch_size: 1

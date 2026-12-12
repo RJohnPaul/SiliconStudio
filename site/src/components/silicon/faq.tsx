@@ -4,7 +4,7 @@ import { SectionHeading } from './section-heading';
 const faqs = [
   {
     q: 'Which model does Flip use today?',
-    a: 'Any chat model you have in Ollama; it picks the first one installed until you choose with Choose Flip’s Model. When silicon-flip ships, Flip tries it first and Install Flip’s Model sets it up in one click.',
+    a: 'Any chat model you have in Ollama; it picks the first one installed until you choose with Choose Flip’s Model. When Tapeout ships, Flip tries it first and Install Flip’s Model sets it up in one click.',
   },
   {
     q: 'Why a 1.7B model and not a big one?',
@@ -24,7 +24,7 @@ const faqs = [
   },
   {
     q: 'Which licences apply?',
-    a: 'Silicon Studio is built on VS Code (MIT) and drives open-source EDA tools. silicon-flip is a fine-tune of Qwen3-1.7B and will be released under Apache-2.0, like its base.',
+    a: 'Silicon Studio is built on VS Code (MIT) and drives open-source EDA tools. Tapeout, Flip's own model, is built on the Qwen3-1.7B architecture and will be released under Apache-2.0, like its base.',
   },
 ];
 

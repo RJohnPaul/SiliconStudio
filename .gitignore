@@ -19,3 +19,8 @@ node_modules/
 # Local agent and editor state
 .claude/
 .flip-work/
+
+# Flip model build output (1.1 GB GGUF, built locally, see flip-model/README.md)
+*.gguf
+silicon-studio/extensions/silicon-studio/models/
+__pycache__/

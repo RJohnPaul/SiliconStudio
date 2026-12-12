@@ -30,7 +30,7 @@ export class OllamaError extends Error {
 }
 
 /** Flip's own model: Qwen3-1.7B fine-tuned for Silicon Studio, shipped in models/flip and installed with `ollama create`. */
-export const FLIP_MODEL = 'silicon-flip';
+export const FLIP_MODEL = 'tapeout';
 
 /** Preferred chat models when none is configured, in order (prefixes of the model name). */
 export const MODEL_PREFERENCE = [FLIP_MODEL, 'qwen3:4b-instruct', 'qwen3', 'qwen2.5-coder', 'llama3.1', 'llama3.2', 'mistral', 'phi3'];

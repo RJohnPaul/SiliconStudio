@@ -258,7 +258,7 @@
         "siliconStudio.ai.model": {
           "type": "string",
           "default": "",
-          "description": "Ollama model Flip uses. Empty = pick automatically (silicon-flip, Flip's own model, when installed; then qwen3:4b-instruct; otherwise another installed chat model)."
+          "description": "Ollama model Flip uses. Empty = pick automatically (tapeout, Flip's own model, when installed; then qwen3:4b-instruct; otherwise another installed chat model)."
         },
         "siliconStudio.ai.temperature": {
           "type": "number",
@@ -559,7 +559,7 @@
       },
       {
         "command": "siliconStudio.ai.installModel",
-        "title": "Install Flip's Model (silicon-flip)",
+        "title": "Install Flip's Model (tapeout)",
         "category": "Silicon Studio",
         "icon": "$(cloud-download)"
       },

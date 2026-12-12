@@ -621,7 +621,7 @@ export function registerAssistant(services: StudioServices): void {
 		await vscode.commands.executeCommand(`${VIEW}.focus`);
 	};
 
-	/** ollama create silicon-flip from the bundled Modelfile, in a terminal so the progress shows; Flip re-probes after. */
+	/** ollama create tapeout from the bundled Modelfile, in a terminal so the progress shows; Flip re-probes after. */
 	const installFlipModel = async () => {
 		if (!bundled) {
 			vscode.window.showInformationMessage(`This build of Silicon Studio does not ship ${FLIP_MODEL}.`);

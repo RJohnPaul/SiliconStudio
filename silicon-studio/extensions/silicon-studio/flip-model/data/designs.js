@@ -5,7 +5,8 @@
  *  extension's own flows (Lint, Synthesize with post-synthesis STA) through corpus/flow.js.
  *  A design that fails any check is dropped. Writes $FLIP_WORK/designs/<id>/ and designs.json.
  *
- *  node designs.js [perFamily=24] [jobs=6]
+ *  node designs.js [perFamily=24] [jobs=6] [family,family,...]
+ *  With a family list only those families are (re)built and merged into the existing designs.json.
  *--------------------------------------------------------------------------------------------*/
 'use strict';
 const fs = require('fs');
@@ -13,13 +14,13 @@ const path = require('path');
 const os = require('os');
 const cp = require('child_process');
 const lib = require('../corpus/lib');
-const families = require('../corpus/families/counters');
+const families = [...require('../corpus/families/counters'), ...require('../corpus/families/datapath')];
 
 const WORK = process.env.FLIP_WORK || path.resolve(__dirname, '../../../../../.flip-work');
 const OUT = path.join(WORK, 'designs');
 
 /** Whole families never used for training (with the shipped templates and ~10 % of the rest by hash). */
-const TEST_FAMILIES = new Set(['johnson_counter', 'gray_counter', 'pwm']);
+const TEST_FAMILIES = new Set(['johnson_counter', 'gray_counter', 'pwm', 'comparator']);
 
 const sh = (cmd, args, opts = {}) => cp.spawnSync(cmd, args, { encoding: 'utf8', timeout: 120000, ...opts });
 
@@ -110,8 +111,9 @@ if (require.main === module) {
 		const per = +(process.argv[2] ?? 24);
 		const jobs = +(process.argv[3] ?? 6);
 		fs.mkdirSync(OUT, { recursive: true });
+		const only = process.argv[4] ? new Set(process.argv[4].split(',')) : undefined;
 		const made = [];
-		for (const f of families) {
+		for (const f of families.filter(x => !only || only.has(x.family))) {
 			const n = TEST_FAMILIES.has(f.family) ? Math.ceil(per / 3) : per;
 			for (let i = 0; i < n; i++) {
 				const d = makeProject(f, i);
@@ -128,12 +130,15 @@ if (require.main === module) {
 			console.log(`${d.id} [${d.split}] lint=${d.lint} synth=${d.synth}`);
 		});
 		const ok = made.filter(d => d.synth === 'passed');
-		fs.writeFileSync(path.join(WORK, 'designs.json'), JSON.stringify(ok, null, 1));
-		console.log(`kept ${ok.length}: train ${ok.filter(d => d.split === 'train').length}, test ${ok.filter(d => d.split === 'test').length}`);
+		const file = path.join(WORK, 'designs.json');
+		const kept = only && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).filter(d => !only.has(d.family)) : [];
+		const all = [...kept, ...ok];
+		fs.writeFileSync(file, JSON.stringify(all, null, 1));
+		console.log(`kept ${ok.length} new, ${all.length} in all: train ${all.filter(d => d.split === 'train').length}, test ${all.filter(d => d.split === 'test').length}`);
 	})().catch(e => {
 		console.error(e);
 		process.exit(1);
 	});
 }
 
-module.exports = { WORK, OUT, TEST_FAMILIES, makeProject, prove, sh, writeFiles, pool };
+module.exports = { WORK, OUT, TEST_FAMILIES, families, makeProject, prove, sh, writeFiles, pool };

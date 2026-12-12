@@ -14,6 +14,7 @@ const { checks, numbersGrounded, blocks, sh, tmp, prompts } = require('./probe-c
 const EXT = path.resolve(__dirname, '../..');
 const WORK = process.env.FLIP_WORK || path.resolve(__dirname, '../../../../../.flip-work');
 const { chat } = require(path.join(EXT, 'out/ai/ollama'));
+const B = require('../data/build');
 const designs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(WORK, 'designs.json'), 'utf8')).map(d => [d.id, d]));
 
 const EXCEPTIONS = /set_multicycle_path|set_false_path/;
@@ -109,6 +110,56 @@ const genChecks = {
 		const missing = ticks.filter(t => !code.includes(t) && !KW.has(t));
 		return { pass: a.trim().length > 60 && !missing.length, detail: { missing } };
 	},
+};
+/** /tb on a held-out design: compiles in Icarus, PASSes on the design and, where a mutant exists, FAILs on it. */
+genChecks.tb = (c, a) => {
+	const d = designs[c.design];
+	const b = blocks(a, ['verilog', 'systemverilog', 'sv', '']).find(x => /\bmodule\s+\w+/.test(x) && /\$finish/.test(x));
+	if (!b) {
+		return { pass: false, detail: 'no testbench block' };
+	}
+	const src = fs.readFileSync(path.join(d.dir, d.rtlFile), 'utf8').replace(/\n`ifdef FORMAL[\s\S]*?`endif\n/, '\n');
+	const run = rtl => {
+		const dir = tmp();
+		fs.writeFileSync(path.join(dir, path.basename(d.rtlFile)), rtl);
+		fs.writeFileSync(path.join(dir, 'tb.v'), b);
+		const comp = sh('iverilog', ['-g2012', '-o', 'sim', path.basename(d.rtlFile), 'tb.v'], { cwd: dir });
+		if (comp.status !== 0) {
+			return { ok: false, compile: comp.stderr.split('\n').slice(0, 3) };
+		}
+		const sim = sh('vvp', ['-n', 'sim'], { cwd: dir, timeout: 20000 });
+		const out = sim.stdout || '';
+		return { ok: sim.status === 0 && /PASS/.test(out) && !/FAIL/.test(out), fail: /FAIL/.test(out) };
+	};
+	const real = run(src);
+	const m = mutate(src);
+	const mutantCaught = m ? run(m).fail : undefined;
+	return { pass: real.ok && mutantCaught !== false, detail: { real, mutantCaught } };
+};
+/** write: the RTL from a spec must pass the design's reference testbench (the same table the generator's model produced). */
+genChecks.write = (c, a) => {
+	const d = designs[c.design];
+	const b = blocks(a, ['verilog', 'systemverilog', 'sv', '']).find(x => new RegExp(`\\bmodule\\s+${d.top}\\b`).test(x));
+	if (!b) {
+		return { pass: false, detail: 'no module block' };
+	}
+	const src = fs.readFileSync(path.join(d.dir, d.rtlFile), 'utf8').replace(/\n`ifdef FORMAL[\s\S]*?`endif\n/, '\n');
+	const tb = B.refTb(d, src);
+	const result = tb ? B.runTb(d, b, tb) : 'no reference testbench';
+	return { pass: result === 'pass', detail: { result } };
+};
+/** inst: the template (signals plus instance) must elaborate around the design in Verilator without width warnings. */
+genChecks.inst = (c, a) => {
+	const d = designs[c.design];
+	const b = blocks(a, ['verilog', 'systemverilog', 'sv', ''])[0];
+	if (!b) {
+		return { pass: false, detail: 'no code block' };
+	}
+	const dir = tmp();
+	fs.copyFileSync(path.join(d.dir, d.rtlFile), path.join(dir, path.basename(d.rtlFile)));
+	fs.writeFileSync(path.join(dir, 'top.sv'), `module flip_inst_top;\n${b}\nendmodule\n`);
+	const r = sh('verilator', ['--lint-only', '-Wall', '-Wno-DECLFILENAME', '-Wno-UNUSEDSIGNAL', '-Wno-UNDRIVEN', '-Wno-UNUSEDPARAM', '--top-module', 'flip_inst_top', path.basename(d.rtlFile), 'top.sv'], { cwd: dir });
+	return { pass: r.status === 0 && new RegExp(`\\b${d.top}\\b`).test(b), detail: (r.stderr || '').split('\n').slice(0, 3) };
 };
 genChecks.assert = (c, a) => {
 	const d = designs[c.design];

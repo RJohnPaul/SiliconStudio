@@ -10,6 +10,8 @@
 Write Verilog, simulate it, prove it, synthesize it, place and route it, and walk away with a GDSII layout,<br />
 with **Flip**, a small AI assistant that runs on your machine and reads your reports.
 
+<sub>Built by <a href="https://github.com/RJohnPaul">RJohnPaul</a></sub>
+
 <br />
 
 [![Release](https://img.shields.io/github/v/release/RJohnPaul/SiliconStudio?label=release&color=2dd4bf&style=for-the-badge)](https://github.com/RJohnPaul/SiliconStudio/releases/latest)
@@ -207,8 +209,8 @@ Flip has moods that follow the flow: thinking, happy when a step passes, worried
 
 > [!NOTE]
 > Flip works with any chat model today (`ollama pull qwen3:4b-instruct` is a good start). Its own model,
-> **silicon-flip**, a LoRA fine-tune of Qwen3-1.7B on **239 proven designs** and **2,777 training examples**,
-> is still in training ([`flip-model/`](https://github.com/RJohnPaul/SiliconStudio/blob/main/silicon-studio/extensions/silicon-studio/flip-model/README.md)).
+> **Tapeout** (`tapeout`), a LoRA fine-tune on the Qwen3-1.7B architecture on **613 proven designs** and **7,865 training examples**,
+> is trained and passes **82 %** of held-out checks against 62 % for qwen3:4b-instruct ([`flip-model/`](https://github.com/RJohnPaul/SiliconStudio/blob/main/silicon-studio/extensions/silicon-studio/flip-model/README.md)).
 
 <br />
 
@@ -339,9 +341,16 @@ endpoint, and its edits are applied only after you accept the diff.
 - [ ] Macros and SRAMs
 - [ ] Multi-corner, multi-mode analysis
 - [ ] DFT (scan insertion)
-- [ ] Ship **silicon-flip**, Flip's own fine-tuned model
+- [ ] Ship **Tapeout**, Flip's own fine-tuned model
 
 Flip runs a small local model: read its answers and diffs before you use them.
+
+## Credits
+
+| | |
+| --- | --- |
+| **[RJohnPaul](https://github.com/RJohnPaul)** | Author: designed and built Silicon Studio, Gamify Studio and Tapeout |
+| Nithish Saravanan | Early ideation |
 
 ## Licence
 
