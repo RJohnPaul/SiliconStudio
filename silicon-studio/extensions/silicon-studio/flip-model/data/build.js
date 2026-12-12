@@ -175,7 +175,7 @@ function tbOf(d, rtl) {
 		return undefined;
 	}
 	const rng = lib.rngOf(`tb:${d.id}`);
-	const n = Math.min(design.cycles ?? 40, design.clock ? 48 : 32);
+	const n = Math.min(design.cycles ?? 40, design.clock ? 20 : 12);
 	return { design, tb: lib.testbench(design, lib.simulate(design, lib.randomStimulus(design, rng, n, design.dist ?? {})), { inline: true }) };
 }
 
@@ -334,12 +334,19 @@ async function howtoExamples(dir) {
 	const props = Object.assign({}, ...[pkg.contributes.configuration].flat().map(c => c.properties));
 	const keys = Object.fromEntries((pkg.contributes.keybindings ?? []).map(k => [k.command, k.mac ?? k.key]));
 	const items = [];
+	const commandText = {};
 	for (const c of pkg.contributes.commands.filter(x => x.command.startsWith('siliconStudio.') && !/\.ai\.(ask|explain)/.test(x.command))) {
 		const title = c.title.replace(/…$/, '');
 		const verb = /^New /.test(title) ? `create a ${lower(title)}` : /^(Run|Open|Show|New|Check|Synthesize|Export|Clean|Set|Select|Install|Pull|Reveal|Compare|Reproduce|Cancel|Generate|Toggle|Ask|Edit|Start|Stop|Refresh)/.test(title) ? lower(title) : `use “${title}”`;
-		const q = A.pickOf(c.command)([`How do I ${verb} in Silicon Studio?`, `How can I ${verb}?`, `Where is ${title}?`]);
 		const a = [`Open the Command Palette (⇧⌘P) and run **${c.category ? `${c.category}: ` : ''}${c.title}** (\`${c.command}\`).${keys[c.command] ? ` Shortcut: ${keys[c.command]}.` : ''}`];
-		items.push([q, a.join('\n')]);
+		if (c.command === 'siliconStudio.formal') {
+			a.push('It proves the properties inside the `` `ifdef FORMAL `` block of the top module (yosys reads the sources with `-DFORMAL`); `/assert` writes such a block for the open file.');
+		}
+		commandText[c.command] = [verb, a.join('\n')];
+		// Every phrasing, not one picked per command: with a single phrasing the model invented command ids.
+		for (const q of [`How do I ${verb} in Silicon Studio?`, `How can I ${verb}?`, `Where is ${title}?`]) {
+			items.push([q, a.join('\n')]);
+		}
 	}
 	for (const [k, p] of Object.entries(props).filter(([k]) => k.startsWith('siliconStudio.'))) {
 		if (!p.description) {
@@ -349,6 +356,9 @@ async function howtoExamples(dir) {
 		const q = A.pickOf(k)([`Which setting controls this: ${lower(desc)}?`, `Where do I configure ${lower(desc.split(/[,(:]/)[0])}?`]);
 		items.push([q, `Set \`${k}\` in Settings (⌘,). ${desc}.${p.default !== undefined && p.default !== '' ? ` Default: \`${JSON.stringify(p.default)}\`.` : ''}${p.enum ? ` Values: ${p.enum.map(v => `\`${v}\``).join(', ')}.` : ''}`]);
 	}
+	// A flow command together with the silicon.json setting that steers it.
+	const SECTION_COMMAND = { synthesis: 'siliconStudio.synthesize', physical: 'siliconStudio.pnr.run', formal: 'siliconStudio.formal', lint: 'siliconStudio.lint', testbench: 'siliconStudio.simulate', verification: 'siliconStudio.verify', equivalence: 'siliconStudio.equivalence' };
+	const fieldAnswers = [];
 	const field = (pathName, p) => {
 		if (!p.description) {
 			return;
@@ -358,7 +368,9 @@ async function howtoExamples(dir) {
 		const parts = pathName.split('.');
 		const sample = parts.reduceRight((inner, key) => ({ [key]: inner }), p.default ?? (p.type === 'number' || p.type === 'integer' ? (p.minimum ?? 1) : p.type === 'boolean' ? true : p.enum ? p.enum[0] : '…'));
 		const runAfter = pathName.startsWith('physical') ? ' Then run **Place & Route** again.' : pathName.startsWith('synthesis') ? ' Then run **Synthesize** again.' : pathName.startsWith('formal') ? ' Then click **Run Formal Verification**.' : '';
-		items.push([q, `In the project's \`silicon.json\`, set \`${pathName}\`: ${lower(desc)}.\n\n\`\`\`json\n${JSON.stringify(sample, null, '\t')}\n\`\`\`\n${runAfter.trim()}`.trim()]);
+		const answer = `In the project's \`silicon.json\`, set \`${pathName}\`: ${lower(desc)}.\n\n\`\`\`json\n${JSON.stringify(sample, null, '\t')}\n\`\`\`\n${runAfter.trim()}`.trim();
+		items.push([q, answer]);
+		fieldAnswers.push([pathName, desc, answer]);
 	};
 	for (const [k, p] of Object.entries(schema.properties)) {
 		if (p.type === 'object' && p.properties) {
@@ -369,6 +381,13 @@ async function howtoExamples(dir) {
 			}
 		} else if (p.type !== 'object' && p.type !== 'array' && !k.startsWith('$')) {
 			field(k, p);
+		}
+	}
+	for (const [pathName, desc, answer] of fieldAnswers) {
+		const cmd = commandText[SECTION_COMMAND[pathName.split('.')[0]]];
+		if (cmd) {
+			const what = lower(desc.split(/[.;(]/)[0]).trim();
+			items.push([`How do I ${cmd[0]}, and where do I change ${what}?`, `${cmd[1]}\n\n${answer.replace(/\n?Then (run|click) .*$/, '')}`]);
 		}
 	}
 	const d = { id: 'howto', split: 'train' };

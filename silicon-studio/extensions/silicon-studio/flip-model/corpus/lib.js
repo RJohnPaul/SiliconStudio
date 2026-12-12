@@ -137,8 +137,10 @@ function formalBlock(c, props, opts = {}) {
 	if (!opts.noReset) {
 		lines.push(`\talways @(*) if (!f_past_valid) assume(${c.rstOn});`);
 	}
+	// Registers are arbitrary until the first reset edge, so immediate assertions start one cycle later.
+	const guard = l => opts.noReset ? l : l.replace(/^always @\(\*\) assert\(/, 'always @(*) if (f_past_valid) assert(');
 	for (const p of props) {
-		lines.push('', `\t// ${p.text}`, ...p.code.map(l => `\t${l}`));
+		lines.push('', `\t// ${p.text}`, ...p.code.map(l => `\t${guard(l)}`));
 	}
 	lines.push('`endif');
 	return lines;

@@ -38,7 +38,7 @@ export function EvalBar() {
 
         <RevealAnimation delay={0.2}>
           <p className="text-tagline-3 text-center text-white/45">
-            On 121 held-out cases Tapeout passed 99 (82 %) and qwen3:4b-instruct passed 75 (62 %). Median answer: 1.6 s against 4.8 s.
+            On 121 held-out cases Tapeout passed 104 (86 %); qwen3:4b-instruct passed 76 (63 %) in the previous run. Median answer: 2.4 s against 4.8 s.
           </p>
         </RevealAnimation>
       </div>

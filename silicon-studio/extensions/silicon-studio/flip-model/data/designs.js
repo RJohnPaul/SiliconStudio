@@ -35,7 +35,7 @@ function writeFiles(dir, files) {
 function prove(top, text) {
 	const d = fs.mkdtempSync(path.join(os.tmpdir(), 'flip-prove-'));
 	fs.writeFileSync(path.join(d, 'dut.sv'), text);
-	const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.sv; prep -top ${top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 24 ${top}`], { cwd: d });
+	const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.sv; prep -top ${top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 24 -verify ${top}`], { cwd: d });
 	fs.rmSync(d, { recursive: true, force: true });
 	return r.status === 0 && !/FAIL|failed/i.test(r.stdout);
 }

@@ -5,6 +5,7 @@
  *  families and ~10 % of the rest), never seen in training.
  *
  *  node eval.js <ollama-model> [perKind=5]  ->  $FLIP_WORK/eval/<model>.json
+ *  node eval.js <ollama-model> --rescore      re-checks the saved answers in that file, without Ollama
  *--------------------------------------------------------------------------------------------*/
 'use strict';
 const fs = require('fs');
@@ -40,18 +41,27 @@ const lintClean = (text, name) => {
 function proveIn(top, text) {
 	const d = tmp();
 	fs.writeFileSync(path.join(d, 'dut.sv'), text);
-	const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.sv; prep -top ${top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 24 ${top}`], { cwd: d });
+	const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.sv; prep -top ${top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 24 -verify ${top}`], { cwd: d });
 	return r.status === 0 && !/FAIL|failed/i.test(r.stdout);
 }
 
-/** The first non-blocking next-state update gets bit 0 inverted (as data/teacher.js). */
+/** An assignment: the operator and the right-hand side. */
+const ASSIGN = /(<=|(?<![<>=!])=(?!=))\s*(.+?);/;
+
+/** The first assignment outside the formal block (reset constants last) gets bit 0 inverted. */
 function mutate(rtl) {
 	const lines = rtl.split('\n');
-	const i = lines.findIndex(l => /^\s+\w+ <= .+;\s*$/.test(l) && !/f_past_valid|assert|assume/.test(l) && !/<= *('0|\{|0|\w+'(b|h|d)0+;)/.test(l));
+	const end = lines.findIndex(l => /^`ifdef FORMAL/.test(l));
+	const ok = (l, k) => (end < 0 || k < end) && ASSIGN.test(l) && /;\s*(\/\/.*)?$/.test(l) && !/^\s*(input|output|parameter|localparam|for)\b/.test(l);
+	const constant = l => /<=\s*(\{\w+\{1'b[01]\}\}|'0|\d+'[bhd][0-9a-f]+|\d+)\s*;/.test(l);
+	let i = lines.findIndex((l, k) => ok(l, k) && !constant(l));
+	if (i < 0) {
+		i = lines.findIndex(ok);
+	}
 	if (i < 0) {
 		return undefined;
 	}
-	lines[i] = lines[i].replace(/<= (.+);/, '<= ($1) ^ 1\'b1;');
+	lines[i] = lines[i].replace(ASSIGN, (m, op, rhs) => `${op} (${rhs}) ^ 1'b1;`);
 	return lines.join('\n');
 }
 
@@ -169,12 +179,12 @@ genChecks.assert = (c, a) => {
 		return { pass: false, detail: 'no code block' };
 	}
 	const src = fs.readFileSync(path.join(d.dir, d.rtlFile), 'utf8').replace(/\n`ifdef FORMAL[\s\S]*?`endif\n/, '\n');
-	const dut = /\bmodule\b/.test(b) ? b : src.replace(/endmodule\s*$/, `${b}\nendmodule\n`);
-	const real = proveIn(d.top, dut);
-	const m = mutate(dut);
-	const mutantCaught = m ? !proveIn(d.top, m) : false;
+	const withProps = rtl => /\bmodule\b/.test(b) ? b : rtl.replace(/endmodule\s*$/, `${b}\nendmodule\n`);
+	const real = proveIn(d.top, withProps(src));
+	const m = /\bmodule\b/.test(b) ? mutate(b) : mutate(src);
+	const mutantCaught = m ? !proveIn(d.top, /\bmodule\b/.test(b) ? m : withProps(m)) : undefined;
 	const sva = /\|->|\|=>|##\d|assert property/.test(b);
-	return { pass: real && mutantCaught && !sva && /assert\s*\(/.test(b), detail: { proven: real, mutantCaught, sva } };
+	return { pass: real && mutantCaught !== false && !sva && /assert\s*\(/.test(b), detail: { proven: real, mutantCaught, sva } };
 };
 
 const kindOf = k => k.replace(/-tight$/, '').replace(/^(timingq|path)$/, 'timing').replace(/^explain-sel$/, 'explain');
@@ -200,14 +210,18 @@ function cases(perKind) {
 
 (async () => {
 	const [model, perKindArg] = process.argv.slice(2);
-	const list = cases(+(perKindArg ?? 5));
+	const out = path.join(WORK, 'eval', `${model.replace(/[^\w.-]/g, '_')}.json`);
+	const saved = perKindArg === '--rescore' ? JSON.parse(fs.readFileSync(out, 'utf8')).results : undefined;
+	const all = cases(saved ? Infinity : +(perKindArg ?? 5));
+	const list = saved ? saved.map(r => all.find(c => c.id === r.id)).filter(Boolean) : all;
 	fs.mkdirSync(path.join(WORK, 'eval'), { recursive: true });
 	const results = [];
 	for (const c of list) {
 		const t0 = Date.now();
-		let res;
+		const old = saved?.find(r => r.id === c.id);
+		let res = old && { answer: old.answer, tokensPerSecond: old.tps, evalCount: old.tokens };
 		try {
-			res = await chat({ endpoint: 'http://127.0.0.1:11434', model, messages: c.messages, temperature: c.options.temperature, numCtx: c.options.num_ctx, idleMs: 300000 });
+			res ??= await chat({ endpoint: 'http://127.0.0.1:11434', model, messages: c.messages, temperature: c.options.temperature, numCtx: c.options.num_ctx, idleMs: 300000 });
 		} catch (e) {
 			res = { answer: '', error: e.message };
 		}
@@ -218,7 +232,7 @@ function cases(perKind) {
 		} catch (e) {
 			score = { pass: false, detail: `check error: ${e.message}` };
 		}
-		const r = { id: c.id, kind: c.source === 'probe' ? c.kind : kindOf(c.kind), source: c.source, pass: score.pass, detail: score.detail, seconds: (Date.now() - t0) / 1000, tps: res.tokensPerSecond, tokens: res.evalCount, answer: res.answer };
+		const r = { id: c.id, kind: c.source === 'probe' ? c.kind : kindOf(c.kind), source: c.source, pass: score.pass, detail: score.detail, seconds: old ? old.seconds : (Date.now() - t0) / 1000, tps: res.tokensPerSecond, tokens: res.evalCount, answer: res.answer };
 		results.push(r);
 		console.log(`${model} ${c.id}: ${r.pass ? 'PASS' : 'fail'} ${r.seconds.toFixed(1)}s ${r.pass ? '' : JSON.stringify(r.detail).slice(0, 200)}`);
 	}
@@ -229,6 +243,6 @@ function cases(perKind) {
 		k.pass += r.pass ? 1 : 0;
 	}
 	const summary = { model, passed: results.filter(r => r.pass).length, total: results.length, byKind, medianSeconds: results.map(r => r.seconds).sort((p, q) => p - q)[results.length >> 1], meanTps: results.reduce((n, r) => n + (r.tps ?? 0), 0) / results.length };
-	fs.writeFileSync(path.join(WORK, 'eval', `${model.replace(/[^\w.-]/g, '_')}.json`), JSON.stringify({ summary, results }, null, 1));
+	fs.writeFileSync(out, JSON.stringify({ summary, results }, null, 1));
 	console.log(JSON.stringify(summary, null, 1));
 })();

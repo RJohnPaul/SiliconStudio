@@ -84,44 +84,47 @@ fails, `/assert` properties must prove in Yosys and catch a mutant, testbenches 
 on a mutant, edits must lint and keep every line they should.
 Results go to `$FLIP_WORK/eval/<model>.json`.
 
-## Status and TODO (2026-12-12)
+## Status and TODO (2026-12-12, round 2)
 
 Done:
 
-- 613 designs (514 train / 99 test) in twenty families.
-- Dataset: 7,865 train and 408 valid rows over 21 kinds, including writing RTL from a spec (kept only if the
-  reference testbench passes), instantiation templates (Verilator-linted in a wrapper) and identity questions.
-  `fit.py 2048` keeps 6,743 / 357 rows.
-- Trained on the M2 Max with `colab_train.py` (MPS, fp32): 843 updates in 7.4 h, validation loss 2.65 -> 0.006.
-- Converted to Q4_K_M (1.1 GB) and created in Ollama as `tapeout`.
-- Parity: chat and raw-template output match on a cold model. `parity.js` can report DIFFERENT on its second
-  conversation when the model is warm (prompt cache), with the same token count.
+- 613 designs (514 train / 99 test) in twenty families. Every design's properties prove with `sat -tempinduct
+  -verify` and catch a mutant. Without `-verify`, Yosys exits 0 on a failed proof, so earlier checks passed
+  everything.
+- Dataset: 7,982 train and 416 valid rows over 21 kinds. Testbenches are shorter (at most 20 clocked vectors), so
+  465 tb rows survive the 2048-token cut (117 before). How-to rows cover every phrasing of every command, plus
+  compound command-and-setting questions.
+  `fit.py 2048` keeps 7,256 / 386 rows.
+- Trained on the M2 Max with `colab_train.py` (MPS, fp32): 907 updates in 7.3 h, validation loss 2.57 -> 0.015.
+- Converted to Q4_K_M (1.1 GB) and created in Ollama as `tapeout`. The packaged app ships `models/flip/`.
 
-Held-out eval (`eval.js <model> 6`, 121 cases, all checked by programs):
+Held-out eval (`eval.js <model> 6`, 121 cases, all checked by programs, with the fixed formal checks):
 
-| Kind | tapeout | qwen3:4b-instruct |
-|---|---|---|
-| timing (numbers, verdict, fixes) | 38/38 | 25/38 |
-| write RTL from a spec | 4/6 | 0/6 |
-| instantiation template | 6/6 | 0/6 |
-| inline edit | 7/7 | 4/7 |
-| fix | 6/7 | 5/7 |
-| explain | 12/13 | 13/13 |
-| sdc, synth, lint, path, refusal | 26/27 | 26/27 |
-| testbench | 0/8 | 2/8 |
-| assert | 0/7 | 0/7 |
-| how-to | 0/2 | 0/2 |
-| **Total** | **99/121 (82 %)** | **75/121 (62 %)** |
-| Median answer time | 1.6 s | 4.8 s |
+| Kind | tapeout (round 2) | tapeout (round 1) | qwen3:4b-instruct |
+|---|---|---|---|
+| timing (numbers, verdict, fixes) | 38/38 | 38/38 | 25/38 |
+| write RTL from a spec | 5/6 | 5/6 | 0/6 |
+| instantiation template | 6/6 | 6/6 | 0/6 |
+| inline edit | 6/7 | 7/7 | 4/7 |
+| fix | 5/7 | 6/7 | 5/7 |
+| explain | 13/13 | 12/13 | 13/13 |
+| sdc, synth, lint, path, refusal | 26/27 | 26/27 | 26/27 |
+| assert | 4/7 | 3/7 | 1/7 |
+| how-to | 1/2 | 0/2 | 0/2 |
+| testbench | 0/8 | 0/8 | 2/8 |
+| **Total** | **104/121 (86 %)** | **103/121 (85 %)** | **76/121 (63 %)** |
+| Median answer time | 2.4 s | 1.6 s | 4.8 s |
 
-Tapeout never contradicted a computed timing fact. MLX training still crashes this Mac with Metal error
-0000000e (mlx 0.32.5, mlx-lm 0.32.2, macOS 15.7.4), so MLX is not used.
+Round 1 and qwen3:4b-instruct are the round-1 answers rescored with the fixed checks (`eval.js <model> --rescore`);
+the test designs were regenerated for round 2, so those two columns ran on the previous set.
+MLX training still crashes this Mac with Metal error 0000000e (mlx 0.32.5, mlx-lm 0.32.2, macOS 15.7.4), so MLX
+is not used.
 
 TODO:
 
-- [ ] `/tb`: answers have no testbench block or drive a wire from `initial`. More tb rows, or shorter ones
-      (many were dropped by the 2048-token cut).
-- [ ] `/assert`: properties prove but miss the mutant. Train on properties that pin the next state.
-- [ ] How-to: invents command ids (`siliconStudio.runPlaceAndRoute`). Add how-to rows built from `package.json`.
-- [ ] Ship `models/flip/` (Modelfile, GGUF, Apache-2.0 LICENSE, model card) in the packaged build; the GGUF stays
-      out of git.
+- [ ] `/tb`: still 0/8. Half the answers never close the testbench and run to the token limit (about 19 min each
+      in the eval); the rest fail to compile (SystemVerilog literals, syntax). Cap `num_predict` for `/tb` and
+      train on a tb format that Icarus compiles as-is.
+- [ ] `/assert`: 3 of 7 property sets do not prove.
+- [ ] How-to: one of two still invents a command id.
+- [ ] Rerun the full eval for round 1 and qwen3:4b-instruct on the round-2 test set.

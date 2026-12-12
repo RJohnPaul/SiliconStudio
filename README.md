@@ -209,8 +209,8 @@ Flip has moods that follow the flow: thinking, happy when a step passes, worried
 
 > [!NOTE]
 > Flip works with any chat model today (`ollama pull qwen3:4b-instruct` is a good start). Its own model,
-> **Tapeout** (`tapeout`), a LoRA fine-tune on the Qwen3-1.7B architecture on **613 proven designs** and **7,865 training examples**,
-> is trained and passes **82 %** of held-out checks against 62 % for qwen3:4b-instruct ([`flip-model/`](https://github.com/RJohnPaul/SiliconStudio/blob/main/silicon-studio/extensions/silicon-studio/flip-model/README.md)).
+> **Tapeout** (`tapeout`), a LoRA fine-tune on the Qwen3-1.7B architecture on **613 proven designs** and **7,982 training examples**,
+> is trained and passes **86 %** of held-out checks against 63 % for qwen3:4b-instruct ([`flip-model/`](https://github.com/RJohnPaul/SiliconStudio/blob/main/silicon-studio/extensions/silicon-studio/flip-model/README.md)).
 
 <br />
 

@@ -7,7 +7,7 @@ import { FlipOrb } from './flip-orb';
 /** Counts from $FLIP_WORK (designs.json, dataset/mlx/stats.json) after the data build of 2026-12-12. */
 const stats = [
   { tag: 'Designs', value: '613', label: 'each proven in simulation and formal before use' },
-  { tag: 'Examples', value: '7,865', label: 'built from the extension’s own prompts' },
+  { tag: 'Examples', value: '7,982', label: 'built from the extension’s own prompts' },
   { tag: 'Task kinds', value: '21', label: 'from /timing and /assert to writing RTL from a spec' },
   {
     tag: 'Held out',
@@ -38,7 +38,7 @@ export function Model() {
               <div className="relative space-y-5">
                 <span className="border-accent/30 text-tagline-3 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-white/80">
                   <span className="bg-accent size-1.5 animate-pulse rounded-full" aria-hidden />
-                  Trained, 82 % on held-out tests
+                  Trained, 86 % on held-out tests
                 </span>
                 <h3 className="font-instrument-serif text-is-heading-4 max-w-[60%] text-white/92 sm:max-w-[22rem]">
                   Tapeout, fine-tuned for chip design

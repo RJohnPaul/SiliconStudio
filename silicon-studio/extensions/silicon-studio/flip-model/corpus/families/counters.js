@@ -43,7 +43,7 @@ const binaryCounter = {
 		const props = [
 			{ text: `Reset clears ${n.q}.`, code: [`always @(posedge ${c.clk}) if (${afterReset(c)}) assert(${n.q} == 0);`] },
 			...(!wrap && !hasLoad ? [{ text: `${n.q} never exceeds ${MOD - 1}.`, code: [`always @(*) assert(${n.q} <= ${MOD - 1});`] }] : []),
-			{ text: `Counting${hasEn ? ` (${n.en} high)` : ''} adds one${wrap ? ' and wraps' : `, wrapping from ${MOD - 1} to 0`}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}${hasEn ? ` && $past(${n.en})` : ''}${hasLoad ? ` && !$past(${n.load})` : ''}) assert(${n.q} == ($past(${n.q}) == ${MOD - 1} ? 0 : $past(${n.q}) + 1));`] },
+			{ text: `Counting${hasEn ? ` (${n.en} high)` : ''} adds one${wrap ? ' and wraps' : `, wrapping from ${MOD - 1} to 0`}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}${hasEn ? ` && $past(${n.en})` : ''}${hasLoad ? ` && !$past(${n.load})` : ''}) assert(${n.q} == ($past(${n.q}) == ${MOD - 1} ? 1'b0 : $past(${n.q}) + 1'b1));`] },
 			...(hasEn ? [{ text: `${n.q} holds while ${n.en} is low.`, code: [`always @(posedge ${c.clk}) if (${running(c)} && !$past(${n.en})${hasLoad ? ` && !$past(${n.load})` : ''}) assert(${n.q} == $past(${n.q}));`] }] : []),
 			...(hasLoad ? [{ text: `${n.load} loads ${n.d}.`, code: [`always @(posedge ${c.clk}) if (${running(c)} && $past(${n.load})) assert(${n.q} == $past(${n.d}));`] }] : []),
 			...(hasTc ? [{ text: `${n.tc} flags the last count${hasEn ? ' while enabled' : ''}.`, code: [`always @(*) assert(${n.tc} == (${hasEn ? `${n.en} && ` : ''}${n.q} == ${MOD - 1}));`] }] : []),
@@ -511,8 +511,9 @@ const timerCompare = {
 		const props = [
 			{ text: 'Reset clears the prescaler, the count and the interrupt.', code: [`always @(posedge ${c.clk}) if (${afterReset(c)}) assert(pre == 0 && ${n.count} == 0 && ${n.irq} == 0);`] },
 			{ text: `The prescaler stays below ${PRE}.`, code: [`always @(*) assert(pre <= ${PRE - 1});`] },
-			{ text: `The count advances once per ${PRE} enabled cycles${reload ? ` and reloads 0 after matching ${n.cmp}` : ''}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}) assert(${n.count} == (!($past(${n.en}) && $past(tick)) ? $past(${n.count}) : ${reload ? `$past(${n.count}) == $past(${n.cmp}) ? 0 : ` : ''}$past(${n.count}) + 1'b1));`] },
-			{ text: `${n.irq} sets on a match and stays set until ${n.clr}${setWins ? ' (a match wins over a clear)' : ' (a clear wins over a match)'}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}) assert(${n.irq} == (${setWins ? `($past(${n.en}) && $past(match)) || (!$past(${n.clr}) && $past(${n.irq}))` : `!$past(${n.clr}) && ($past(${n.irq}) || ($past(${n.en}) && $past(match)))`}));`] },
+			{ text: `The prescaler counts enabled cycles and restarts after ${PRE}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}) assert(pre == (!$past(${n.en}) ? $past(pre) : $past(pre) == ${PRE - 1} ? 1'b0 : $past(pre) + 1'b1));`] },
+			{ text: `The count advances once per ${PRE} enabled cycles${reload ? ` and reloads 0 after matching ${n.cmp}` : ''}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}) assert(${n.count} == (!($past(${n.en}) && $past(pre) == ${PRE - 1}) ? $past(${n.count}) : ${reload ? `$past(${n.count}) == $past(${n.cmp}) ? 1'b0 : ` : ''}$past(${n.count}) + 1'b1));`] },
+			{ text: `${n.irq} sets on a match and stays set until ${n.clr}${setWins ? ' (a match wins over a clear)' : ' (a clear wins over a match)'}.`, code: [`always @(posedge ${c.clk}) if (${running(c)}) assert(${n.irq} == (${setWins ? `($past(${n.en}) && $past(pre) == ${PRE - 1} && $past(${n.count}) == $past(${n.cmp})) || (!$past(${n.clr}) && $past(${n.irq}))` : `!$past(${n.clr}) && ($past(${n.irq}) || ($past(${n.en}) && $past(pre) == ${PRE - 1} && $past(${n.count}) == $past(${n.cmp})))`}));`] },
 		];
 		const rtl = moduleText(c, top, [['WIDTH', W], ['PRESCALE', PRE]], ports, body, formalBlock(c, props));
 		return seqDesign(c, {

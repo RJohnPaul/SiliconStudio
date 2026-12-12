@@ -71,7 +71,7 @@ const checks = {
 		const prove = text => {
 			const d = tmp();
 			fs.writeFileSync(path.join(d, 'dut.v'), text);
-			const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.v; prep -top ${c.check.top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 20 ${c.check.top}`], { cwd: d });
+			const r = sh('yosys', ['-q', '-p', `read_verilog -formal -sv -DFORMAL dut.v; prep -top ${c.check.top}; async2sync; dffunmap; sat -tempinduct -prove-asserts -set-assumes -maxsteps 20 -verify ${c.check.top}`], { cwd: d });
 			return { ok: r.status === 0 && !/FAIL|failed/i.test(r.stdout), asserts: (text.match(/\bassert\s*\(/g) || []).length, err: (r.stderr || '').split('\n').filter(Boolean).slice(0, 3) };
 		};
 		const real = prove(dut);

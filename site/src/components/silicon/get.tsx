@@ -10,20 +10,21 @@ import { type CSSProperties, useState } from 'react';
 import { DynamicButton } from './ui/dynamic-button';
 
 /** Built by `./scripts/silicon-studio.sh dmg` in each app and attached to the GitHub release. */
-const RELEASE = 'https://github.com/RJohnPaul/SiliconStudio/releases/latest/download';
-const VERSION = '1.141.1';
+const RELEASES = 'https://github.com/RJohnPaul/SiliconStudio/releases/download';
 
 const DMGS = [
   {
     name: 'Silicon Studio',
     icon: '/images/silicon/icon.png',
-    file: `Silicon-Studio-${VERSION}-arm64.dmg`,
+    version: '1.141.2',
+    file: 'Silicon-Studio-1.141.2-arm64.dmg',
     usp: 'Verilog to GDSII on your Mac: lint, simulate, synthesize, place and route and sign off on open EDA tools, with Flip, a local assistant that reads your reports.',
   },
   {
     name: 'Gamify Studio',
     icon: '/images/silicon/gamify-icon.png',
-    file: `Gamify-Studio-${VERSION}-arm64.dmg`,
+    version: '1.141.1',
+    file: 'Gamify-Studio-1.141.1-arm64.dmg',
     usp: 'The same flow as a game for learning digital design: a 12-lesson campaign graded by the real tools, XP and levels, daily quests, streaks and 28 achievements.',
   },
 ];
@@ -39,13 +40,13 @@ function Downloads() {
               <div>
                 <p className="font-manrope text-tagline-1 font-medium text-white/92">{d.name}</p>
                 <p className="font-ibm-plex-mono text-tagline-4 text-white/40">
-                  v{VERSION} · macOS · Apple Silicon
+                  v{d.version} · macOS · Apple Silicon
                 </p>
               </div>
             </div>
             <p className="text-tagline-2 flex-1 text-white/60">{d.usp}</p>
             <a
-              href={`${RELEASE}/${d.file}`}
+              href={`${RELEASES}/v${d.version}/${d.file}`}
               className="font-manrope text-tagline-2 bg-accent inline-flex w-max items-center gap-2 rounded-full px-4 py-2 font-medium text-black transition-opacity hover:opacity-85"
             >
               <AppleLogoIcon size={16} weight="fill" aria-hidden />
