@@ -1,4 +1,4 @@
-# Tapeout: Flip's own chip-design model for Silicon Studio (Qwen3-1.7B architecture, Apache-2.0, LoRA fine-tuned). See flip-model/README.md.
+# Tapeout 2.0: Flip's own chip-design model for Silicon Studio (Qwen3-1.7B architecture, Apache-2.0, LoRA fine-tuned). See flip-model/README.md.
 # The template must render exactly what models/base/chat_template.jinja renders in training (checked by train/parity.js).
 FROM ./tapeout.gguf
 TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
@@ -17,4 +17,6 @@ PARAMETER stop <|im_end|>
 PARAMETER stop <|im_start|>
 PARAMETER temperature 0.2
 PARAMETER num_ctx 8192
+# Longest training answer: 1,171 tokens. The cap stops a runaway answer in seconds instead of minutes.
+PARAMETER num_predict 2048
 LICENSE """Apache License 2.0. Tapeout is a fine-tune of Qwen/Qwen3-1.7B (Apache-2.0, Copyright Alibaba Cloud). See LICENSE in this folder."""

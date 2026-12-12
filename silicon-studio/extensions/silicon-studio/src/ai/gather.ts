@@ -7,13 +7,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import type { RunRecord, RunStore } from '../engine';
-import { sdcClock } from '../flows';
+import { sdcClock, type VerifyResult } from '../flows';
 import { expandEntries, rtlSources, testbenchSources, type RunKind } from '../project';
 import type { StudioServices } from '../services';
 import { timingRuns } from '../cockpit';
 import { parseTiming, timingFacts, violatedChecks } from '../timing';
 import { KIND_LABEL, latestPnr, Staleness } from '../views';
-import { clip, DiagnosticFact, excerpt, formatDiagnostics, ProjectFacts, RunFact, timingExcerpt } from './context';
+import { clip, cornerOf, DiagnosticFact, excerpt, formatDiagnostics, ProjectFacts, RunFact, timingExcerpt } from './context';
 import { attachment } from './prompts';
 
 /** Editor text sent around the cursor or selection. */
@@ -261,4 +261,35 @@ export function timingAttachment(store: RunStore): (Attachment & { violated?: ('
 export function diagnosticsAttachment(doc: vscode.TextDocument): Attachment | undefined {
 	const diags = diagnosticsOf(doc.uri);
 	return diags.length ? { label: `${diags.length} problem${diags.length === 1 ? '' : 's'}`, text: `### Problems in ${fileLabel(doc)}\n${formatDiagnostics(diags)}` } : undefined;
+}
+
+/**
+ * The latest physical verification for /signoff: every check with its rules, the place and route result and the one
+ * timing corner, so the model never has to guess what was checked.
+ */
+export function signoffAttachment(store: RunStore): Attachment | undefined {
+	const run = store.latest('verify');
+	if (!run) {
+		return undefined;
+	}
+	const checks = (run.metrics?.checks ?? []) as VerifyResult[];
+	const stale = new Staleness(store).isStale(run) ? ' Note: the design or settings changed after this run, so these results may be out of date.' : '';
+	const lines = [`## Physical verification run ${run.id}: ${run.status}${run.metrics?.platform ? ` (platform ${run.metrics.platform})` : ''}.${stale}`];
+	for (const c of checks) {
+		lines.push(`- ${c.name} (${c.engine}): ${c.status.toUpperCase()}: ${c.summary}`);
+		for (const d of (c.details ?? []).slice(0, 12)) {
+			lines.push(`  - rule ${d.rule}${d.description && d.description !== d.rule ? ` (${d.description})` : ''}: ${d.count} marker${d.count === 1 ? '' : 's'}`);
+		}
+	}
+	const pnr = latestPnr(store);
+	if (pnr) {
+		lines.push(`Place & route run ${pnr.id}: ${pnr.status} — ${pnr.summary}`);
+	}
+	const liberty = store.latest('synth')?.metrics?.liberty as string | undefined;
+	const corner = cornerOf(liberty);
+	lines.push(corner
+		? `Timing corner: only ${corner} was analysed (${liberty}). No slow or fast corner was checked.`
+		: 'Timing corner: one liberty corner was analysed; no slow or fast corner was checked.');
+	lines.push('The DRC and LVS decks are the open-source platform decks: a clean result is not a foundry signoff.');
+	return { label: `Physical verification (${run.id})`, text: clip(lines.join('\n'), TIMING_CHARS) };
 }

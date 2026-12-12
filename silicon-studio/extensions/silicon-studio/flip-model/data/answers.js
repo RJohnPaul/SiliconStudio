@@ -262,4 +262,152 @@ function refusalAnswer(question, seed) {
 	].join('\n');
 }
 
-module.exports = { parseTimingFacts, timingAnswer, timingQuestionAnswer, pathAnswer, lintAnswer, synthAnswer, explainAnswer, assertAnswer, sdcAnswer, fixAnswer, refusalAnswer, pickOf, tick };
+/** The facts signoffAttachment() writes: every check with its rules, the P&R line and the one timing corner. */
+function parseSignoffFacts(text) {
+	const checks = [];
+	for (const line of text.split('\n')) {
+		const c = /^- (DRC|LVS) \((.+)\): (PASSED|FAILED|UNAVAILABLE|ERROR|NOT RUN): (.*)$/.exec(line);
+		if (c) {
+			checks.push({ name: c[1], engine: c[2], status: c[3].toLowerCase(), summary: c[4], rules: [] });
+			continue;
+		}
+		const r = /^ {2}- rule (.+?)(?: \((.+)\))?: (\d+) markers?$/.exec(line);
+		if (r && checks.length) {
+			checks.at(-1).rules.push({ rule: r[1], description: r[2], count: +r[3] });
+		}
+	}
+	const nets = s => /layout (\d+) nets and (\d+) devices, netlist (\d+) nets and (\d+) devices/.exec(s);
+	checks.forEach(c => {
+		const m = nets(c.summary);
+		c.counts = m && { layoutNets: +m[1], layoutDevices: +m[2], netlistNets: +m[3], netlistDevices: +m[4] };
+	});
+	return {
+		checks,
+		corner: /^Timing corner: only (.+?) was analysed/m.exec(text)?.[1],
+		pnr: /^Place & route run \S+: \w+ — (.*)$/m.exec(text)?.[1],
+	};
+}
+
+const LAYER = { li: 'local interconnect (li1)', m1: 'metal 1', met1: 'metal 1', metal1: 'metal 1', m2: 'metal 2', met2: 'metal 2', metal2: 'metal 2', m3: 'metal 3', met3: 'metal 3', metal3: 'metal 3', m4: 'metal 4', met4: 'metal 4', metal4: 'metal 4', m5: 'metal 5', met5: 'metal 5', metal5: 'metal 5' };
+const layerOf = r => LAYER[(/\b(li|m(?:et(?:al)?)?\d)\b/i.exec(`${r.rule} ${r.description ?? ''}`.replace(/_/g, ' '))?.[1] ?? '').toLowerCase()];
+const limitOf = r => /(\d+(?:\.\d+)?) ?um/.exec(`${r.description ?? ''} ${r.rule}`)?.[1];
+
+/** One line on a failed DRC rule: what it means and the usual fix, from the rule name and the deck's description. */
+function ruleLine(r, n) {
+	const text = `${r.rule} ${r.description ?? ''}`;
+	const layer = layerOf(r) ?? 'one layer';
+	const limit = limitOf(r) ? ` (minimum ${limitOf(r)} µm)` : '';
+	const name = tick(codeOf(r) ?? r.rule);
+	if (/off ?grid/i.test(text)) {
+		return `- ${name}, ${n}: a vertex on ${layer} is off the manufacturing grid. Place & Route never does this, so look for a hand edit or an imported cell, and snap it to the grid.`;
+	}
+	if (/spacing/i.test(text)) {
+		return `- ${name}, ${n}: two ${layer} shapes are closer than the minimum spacing${limit}. Look for a hand edit or an ECO on the layout; if it came from routing, run Place & Route again with a lower utilization so the router has room.`;
+	}
+	if (/width/i.test(text)) {
+		return `- ${name}, ${n}: a ${layer} shape is narrower than the minimum width${limit}. Widen or remove it; routed wires are drawn at legal widths, so it is usually a hand edit.`;
+	}
+	if (/area/i.test(text)) {
+		return `- ${name}, ${n}: a ${layer} shape is smaller than the minimum area. Remove the stray piece or merge it into the wire it belongs to.`;
+	}
+	if (/enclos|overlap|extension/i.test(text)) {
+		return `- ${name}, ${n}: a via or contact is not enclosed enough by ${layer}. Extend the metal around it.`;
+	}
+	if (/density/i.test(text)) {
+		return `- ${name}, ${n}: ${layer} density is outside the allowed range. Add fill (or remove metal) in that area.`;
+	}
+	return `- ${name}, ${n}: see this rule in the deck and the markers in the report.`;
+}
+
+/** The rule code both decks share: "m2.2" from KLayout's "m2.2", Magic's "(met2.2)" -> "met2.2". */
+const codeOf = r => /\b((?:m|met|li)\d?\.\d+[a-z]?|\w+_OFFGRID)\b/i.exec(`${r.rule} ${r.description ?? ''}`)?.[1];
+const canon = r => codeOf(r)?.toLowerCase().replace(/^met/, 'm') ?? r.rule;
+const marks = n => `${n} marker${n === 1 ? '' : 's'}`;
+const shortEngine = c => /magic/i.test(c.engine) ? 'Magic' : /klayout/i.test(c.engine) ? 'KLayout' : c.engine;
+
+const engineText = c => c.engine.replace(/ \((sky130\w*|nangate\w*)\.ly(drc|lvs)\)$/, (m, p) => ` (${p} deck)`);
+
+/** /signoff: one line per check, failed rules and LVS diagnosis, the timing corner and what signoff still needs. */
+function signoffAnswer(prompt, seed, question) {
+	const f = parseSignoffFacts(prompt);
+	const ran = f.checks.filter(c => c.status === 'passed' || c.status === 'failed');
+	const failed = name => f.checks.some(c => c.name === name && c.status === 'failed');
+	const passed = name => f.checks.some(c => c.name === name && c.status === 'passed') && !failed(name);
+	const drcBad = failed('DRC'), lvsBad = failed('LVS');
+	const out = [];
+	const head = drcBad && lvsBad ? '**DRC and LVS both fail: do not tape out this layout.**'
+		: drcBad ? '**DRC fails: do not tape out this layout yet.**'
+			: lvsBad ? '**LVS fails: the layout does not match the netlist, so do not tape out.**'
+				: ran.length ? pickOf(seed)(['**DRC and LVS are clean on every check that ran.**', '**Every check that ran is clean.**', '**Physical verification is clean.**'])
+					: '**No DRC or LVS check could run.**';
+	out.push(question ? `**${questionLead(question, f, { drcBad, lvsBad, drcOk: passed('DRC'), lvsOk: passed('LVS') })}** ${head.replace(/\*\*/g, '')}` : head, '');
+	for (const c of f.checks) {
+		const verdict = c.status === 'passed' ? 'clean' : c.status === 'failed' ? 'FAILED' : c.status === 'unavailable' ? 'did not run' : 'did not finish';
+		out.push(`- ${c.name}, ${engineText(c)}: ${verdict}${c.status === 'passed' ? '' : `: ${c.summary.replace(/ \(see (.+?)\)$/, '; see $1')}`}.`);
+	}
+	const bad = f.checks.filter(c => c.name === 'DRC' && c.status === 'failed' && c.rules.length);
+	if (bad.length) {
+		out.push('', 'DRC rules that fail:');
+		// One line per rule: KLayout and Magic name the same rule differently (m2.2, met2.2).
+		const groups = new Map();
+		for (const c of bad) {
+			for (const r of c.rules) {
+				const g = groups.get(canon(r)) ?? { rule: r, by: [] };
+				g.by.push(`${shortEngine(c)} ${marks(r.count)}`);
+				groups.set(canon(r), g);
+			}
+		}
+		for (const g of groups.values()) {
+			out.push(ruleLine(g.rule, g.by.join(', ')));
+		}
+	}
+	const lvs = f.checks.filter(c => c.name === 'LVS' && c.status === 'failed');
+	if (lvs.length) {
+		out.push('', 'LVS:');
+		for (const c of lvs) {
+			const k = c.counts;
+			if (k && k.layoutNets < k.netlistNets) {
+				out.push(`- ${engineText(c)}: the layout has fewer nets than the netlist (${k.layoutNets} against ${k.netlistNets}), so two nets are shorted together: look for metal bridging two wires in ${tick('netgen_lvs.out')} and in KLayout.`);
+			} else if (k && k.layoutNets > k.netlistNets) {
+				out.push(`- ${engineText(c)}: the layout has more nets than the netlist (${k.layoutNets} against ${k.netlistNets}), so a net is broken into pieces (an open): look for a missing wire or via in ${tick('netgen_lvs.out')} and in KLayout.`);
+			} else if (k) {
+				out.push(`- ${engineText(c)}: the net and device counts agree, so a connection is swapped or a pin differs: read the mismatch list in ${tick('netgen_lvs.out')}.`);
+			} else {
+				out.push(`- ${engineText(c)}: open the ${tick('.lvsdb')} report in KLayout (Netlist Browser) to see which nets or devices differ; a short merges nets, an open splits one.`);
+			}
+		}
+	}
+	for (const c of f.checks.filter(x => x.status === 'unavailable' || x.status === 'error')) {
+		out.push('', c.status === 'unavailable' ? `${c.name} with ${engineText(c)} did not run: ${lower(c.summary)}.` : `${c.name} with ${engineText(c)} did not finish: check its log and run Physical Verification again.`);
+	}
+	const slack = f.pnr && /setup slack (-?[\d.]+) ns/.exec(f.pnr)?.[1];
+	out.push('', f.corner
+		? `Timing was analysed at one corner only: ${f.corner}${slack ? `, where the setup slack after Place & Route is ${slack} ns` : ''}. A foundry signoff also checks the slow corner for setup and the fast corner for hold, across temperature and voltage; that is not done here.`
+		: 'Timing was analysed at one liberty corner only; a foundry signoff also checks the slow corner for setup and the fast corner for hold.');
+	if (slack && +slack < 0) {
+		out.push('', 'Setup already fails at this corner, and the slow corner is worse: fix timing first (`/timing` explains the failing paths).');
+	}
+	out.push('', drcBad || lvsBad
+		? 'Fix these, then run Physical Verification again. Even when it is clean, these are the open-source platform decks, not a foundry signoff.'
+		: 'These are the open-source platform decks: a clean result here is a good sign, not a foundry signoff, and the GDSII is not ready for tape-out on these checks alone.');
+	return out.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/** The first sentence of an answer to a free question about signoff. */
+function questionLead(q, f, s) {
+	if (/ready|tape[- ]?out/i.test(q)) {
+		return s.drcBad || s.lvsBad ? 'No.' : 'Not on these checks alone.';
+	}
+	if (/corner/i.test(q)) {
+		return f.corner ? `Only one: ${f.corner}. That is not enough for signoff.` : 'Only one liberty corner, which is not enough for signoff.';
+	}
+	if (/lvs/i.test(q)) {
+		return s.lvsBad ? 'LVS fails.' : s.lvsOk ? 'LVS passes.' : 'LVS did not run.';
+	}
+	if (/drc/i.test(q)) {
+		return s.drcBad ? 'DRC fails.' : s.drcOk ? 'DRC is clean.' : 'DRC did not run.';
+	}
+	return s.drcBad || s.lvsBad ? 'Physical verification fails, so the first step is to fix it.' : 'DRC and LVS are clean, so what is left is the part these checks do not cover.';
+}
+
+module.exports = { parseTimingFacts, timingAnswer, timingQuestionAnswer, pathAnswer, lintAnswer, synthAnswer, explainAnswer, assertAnswer, sdcAnswer, fixAnswer, refusalAnswer, signoffAnswer, parseSignoffFacts, pickOf, tick };

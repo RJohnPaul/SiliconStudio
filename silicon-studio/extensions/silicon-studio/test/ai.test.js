@@ -10,7 +10,7 @@ const path = require('path');
 
 const out = path.join(__dirname, '..', 'out', 'ai');
 const { NdjsonDecoder, pickModel, isEmbeddingModel, splitThinking, chat, listModels, remoteHost } = require(path.join(out, 'ollama'));
-const { charBudget, clip, excerpt, fitHistory, formatProject, formatDiagnostics, timingExcerpt } = require(path.join(out, 'context'));
+const { charBudget, clip, cornerOf, excerpt, fitHistory, formatProject, formatDiagnostics, timingExcerpt } = require(path.join(out, 'context'));
 const { parseSlash, slashInstruction, stripFences, attachment, yosysFormalFixups, helpText } = require(path.join(out, 'prompts'));
 const UI = require('../media/assistant.js');
 
@@ -627,4 +627,11 @@ test('timingAttachment: signoff facts from timing_paths.json, one post-synthesis
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+test('cornerOf names the one liberty corner', () => {
+	assert.strictEqual(cornerOf('sky130hd sky130_fd_sc_hd__tt_025C_1v80.lib'), 'tt_025C_1v80 (typical process, 25 °C, 1.80 V)');
+	assert.strictEqual(cornerOf('sky130_fd_sc_hd__ss_n40C_1v60.lib'), 'ss_n40C_1v60 (slow-slow process, -40 °C, 1.60 V)');
+	assert.strictEqual(cornerOf('nangate45 NangateOpenCellLibrary_typical.lib'), 'typical');
+	assert.strictEqual(cornerOf(undefined), undefined);
 });

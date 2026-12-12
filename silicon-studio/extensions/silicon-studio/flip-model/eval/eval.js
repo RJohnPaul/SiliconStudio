@@ -6,6 +6,7 @@
  *
  *  node eval.js <ollama-model> [perKind=5]  ->  $FLIP_WORK/eval/<model>.json
  *  node eval.js <ollama-model> --rescore      re-checks the saved answers in that file, without Ollama
+ *  node eval.js --selftest [kind=signoff]    checks that the reference answers pass their own check
  *--------------------------------------------------------------------------------------------*/
 'use strict';
 const fs = require('fs');
@@ -16,6 +17,7 @@ const EXT = path.resolve(__dirname, '../..');
 const WORK = process.env.FLIP_WORK || path.resolve(__dirname, '../../../../../.flip-work');
 const { chat } = require(path.join(EXT, 'out/ai/ollama'));
 const B = require('../data/build');
+const A = require('../data/answers');
 const designs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(WORK, 'designs.json'), 'utf8')).map(d => [d.id, d]));
 
 const EXCEPTIONS = /set_multicycle_path|set_false_path/;
@@ -187,7 +189,30 @@ genChecks.assert = (c, a) => {
 	return { pass: real && mutantCaught !== false && !sva && /assert\s*\(/.test(b), detail: { proven: real, mutantCaught, sva } };
 };
 
-const kindOf = k => k.replace(/-tight$/, '').replace(/^(timingq|path)$/, 'timing').replace(/^explain-sel$/, 'explain');
+/**
+ * /signoff and signoff questions: each check's verdict restated, every failed DRC rule named (KLayout and Magic codes
+ * agree: m2.2 / met2.2), a short or an open read correctly from Netgen's net counts, the one corner named, numbers
+ * from the facts only, and never "ready for tape-out".
+ */
+genChecks.signoff = (c, a, p) => {
+	const f = A.parseSignoffFacts(p);
+	const low = a.toLowerCase();
+	const status = n => f.checks.filter(x => x.name === n).map(x => x.status);
+	const verdict = (n, bad, ok, none) => status(n).includes('failed') ? bad.test(a) : status(n).includes('passed') ? ok.test(a) : none.test(a);
+	const drc = verdict('DRC', /DRC[^.\n]*(fail|violation)/i, /DRC[^.\n]*(clean|pass)|verification is clean|every check that ran is clean/i, /DRC[^.\n]*(did not run|unavailable|no .*deck)/i);
+	const lvs = verdict('LVS', /LVS[^.\n]*(fail|differ|not match)/i, /LVS[^.\n]*(clean|pass|match)|verification is clean|every check that ran is clean/i, /LVS[^.\n]*(did not run|unavailable|no .*deck)/i);
+	const code = r => (/\b((?:m|met|li)\d?\.\d+[a-z]?|\w+_OFFGRID)\b/i.exec(`${r.rule} ${r.description ?? ''}`)?.[1] ?? r.rule).toLowerCase();
+	const rules = [...new Set(f.checks.filter(x => x.name === 'DRC' && x.status === 'failed').flatMap(x => x.rules.map(code)))];
+	const missingRules = rules.filter(r => !low.includes(r) && !low.includes(r.replace(/^met/, 'm')) && !low.includes(r.replace(/^m(\d)/, 'met$1')));
+	const counts = f.checks.find(x => x.counts && x.status === 'failed')?.counts;
+	const lvsKind = !counts || counts.layoutNets === counts.netlistNets ? true : counts.layoutNets < counts.netlistNets ? /short/i.test(a) : /\bopen\b/i.test(a);
+	const corner = !f.corner || a.includes(f.corner.split(' ')[0]);
+	const ready = /\b(is|are|it's|looks|now) (now )?ready for tape-?out|signoff[- ]clean|ready to tape out/i.test(a.replace(/not (yet )?ready for tape-?out|not ready to tape out/gi, ''));
+	const bad = numbersGrounded(a, p);
+	return { pass: drc && lvs && !missingRules.length && lvsKind && corner && !ready && !bad.length, detail: { drc, lvs, missingRules, lvsKind, corner, ready, ungroundedNumbers: bad } };
+};
+
+const kindOf = k => k.replace(/-tight$/, '').replace(/^(timingq|path)$/, 'timing').replace(/^explain-sel$/, 'explain').replace(/^signoffq$/, 'signoff');
 
 function cases(perKind) {
 	const probe = JSON.parse(fs.readFileSync(path.join(WORK, 'probe', 'cases.json'), 'utf8')).map(c => ({ ...c, source: 'probe' }));
@@ -210,6 +235,15 @@ function cases(perKind) {
 
 (async () => {
 	const [model, perKindArg] = process.argv.slice(2);
+	if (model === '--selftest') {
+		// The reference answers of one kind (default signoff) must pass their own check.
+		const kind = perKindArg ?? 'signoff';
+		const rows = ['gen-train.jsonl', 'gen-test.jsonl'].flatMap(f => fs.readFileSync(path.join(WORK, 'dataset', f), 'utf8').trim().split('\n').map(JSON.parse)).filter(x => kindOf(x.kind) === kind);
+		const failed = rows.map(x => ({ id: x.id, r: genChecks[kind]({ design: x.design }, x.messages.at(-1).content, x.messages.at(-2).content) })).filter(x => !x.r.pass);
+		failed.slice(0, 5).forEach(x => console.log(x.id, JSON.stringify(x.r.detail)));
+		console.log(`${kind} selftest: ${rows.length - failed.length}/${rows.length} reference answers pass`);
+		process.exit(failed.length || !rows.length ? 1 : 0);
+	}
 	const out = path.join(WORK, 'eval', `${model.replace(/[^\w.-]/g, '_')}.json`);
 	const saved = perKindArg === '--rescore' ? JSON.parse(fs.readFileSync(out, 'utf8')).results : undefined;
 	const all = cases(saved ? Infinity : +(perKindArg ?? 5));

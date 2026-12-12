@@ -57,7 +57,7 @@ export function compareGolden(file: string, expectedText: string, actual: string
 	return { file, matched: true, expected: expected.length, compared: n };
 }
 
-interface VerifyResult {
+export interface VerifyResult {
 	name: string;
 	engine: string;
 	status: 'passed' | 'failed' | 'unavailable' | 'error' | 'not run';
@@ -1430,7 +1430,11 @@ export class Flows {
 						const n = await this.step(ctx, tools.netgen, ['-batch', 'source', out('netgen.tcl')], ctx.outputsDir, 'netgen.log', token, timeout, env);
 						const report = readText(out('netgen_lvs.out')) ?? '';
 						const match = /Circuits match uniquely/.test(n.output + report) && !/Netlists do not match|Circuits do not match/i.test(n.output + report);
-						checks.push({ name: 'LVS', engine: 'Magic extraction + Netgen', status: n.exitCode !== 0 && !match ? 'error' : match ? 'passed' : 'failed', summary: match ? 'circuits match uniquely' : 'netlists do not match (see netgen_lvs.out)', report: fs.existsSync(out('netgen_lvs.out')) ? out('netgen_lvs.out') : undefined });
+						// The top cell is compared last; Circuit 1 is the layout. Fewer layout nets point to a short, more to an open.
+						const counts = (what: string) => [...report.matchAll(new RegExp(`^Number of ${what}: (\\d+).*\\|Number of ${what}: (\\d+)`, 'gm'))].at(-1);
+						const nets = counts('nets'), devices = counts('devices');
+						const sizes = nets && devices ? ` (layout ${nets[1]} nets and ${devices[1]} devices, netlist ${nets[2]} nets and ${devices[2]} devices)` : '';
+						checks.push({ name: 'LVS', engine: 'Magic extraction + Netgen', status: n.exitCode !== 0 && !match ? 'error' : match ? 'passed' : 'failed', summary: match ? 'circuits match uniquely' : `netlists do not match${sizes}; see netgen_lvs.out`, report: fs.existsSync(out('netgen_lvs.out')) ? out('netgen_lvs.out') : undefined });
 					}
 				}
 			}

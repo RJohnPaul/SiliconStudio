@@ -164,3 +164,14 @@ export function fitHistory(system: string, history: readonly ChatMessage[], curr
 	}
 	return [{ role: 'system', content: sys }, ...kept, { role: 'user', content: cur }];
 }
+
+const PROCESS: Record<string, string> = { tt: 'typical', ss: 'slow-slow', ff: 'fast-fast', sf: 'slow-fast', fs: 'fast-slow' };
+
+/** "sky130_fd_sc_hd__tt_025C_1v80.lib" -> "tt_025C_1v80 (typical process, 25 °C, 1.80 V)"; a "typical" library -> "typical". */
+export function cornerOf(liberty: string | undefined): string | undefined {
+	const m = liberty && /(?<![a-z])(tt|ss|ff|sf|fs)_(n?)(\d+)C_(\d+)v(\d+)/i.exec(liberty);
+	if (m) {
+		return `${m[0]} (${PROCESS[m[1].toLowerCase()]} process, ${m[2] ? '-' : ''}${+m[3]} °C, ${m[4]}.${m[5]} V)`;
+	}
+	return liberty && /typ/i.test(liberty) ? 'typical' : undefined;
+}

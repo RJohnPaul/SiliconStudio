@@ -98,6 +98,7 @@ export const SLASH: readonly SlashCommand[] = [
 	{ name: 'assert', hint: '[module]', description: 'Add formal properties Yosys can prove' },
 	{ name: 'sdc', hint: '', description: 'Write or review SDC constraints' },
 	{ name: 'timing', hint: '', description: 'Explain the latest timing results' },
+	{ name: 'signoff', hint: '', description: 'Explain DRC/LVS and what signoff still needs' },
 	{ name: 'lint', hint: '', description: 'Run lint, then explain the result' },
 	{ name: 'synth', hint: '', description: 'Run synthesis, then explain the result' },
 	{ name: 'help', hint: '', description: 'What Flip can do' },
@@ -140,6 +141,8 @@ Answer with the fenced verilog block to paste just before endmodule, then one li
 			return `Write (or review, if constraints are attached) the SDC constraints for ${mod}: create_clock on the clock port with the project's period, set_input_delay/set_output_delay on the other ports (a sensible fraction of the period), set_driving_cell/set_load only if asked. Use the real port names from the source below. Answer with one fenced sdc block and a short explanation of each constraint.${more}`;
 		case 'timing':
 			return `${timingInstruction(facts.violated)}${more}`;
+		case 'signoff':
+			return `Explain the physical verification results below for a chip designer. One line per check (each DRC and LVS engine) with its verdict exactly as reported. For each failed DRC rule: what it means and the usual fix. For a failed LVS: whether the net counts point to a short (fewer nets in the layout than in the netlist) or an open (more nets), and how to find it. For a check that did not run: what it needs. Then say which timing corner was analysed and what a foundry signoff still needs. Never call the design signoff-clean or ready for tape-out: these are open-source decks and one timing corner.${more}`;
 		case 'lint':
 			return `Lint just ran (result below). Explain each warning or error in one line with its fix, most important first. If it is clean, say so in one sentence and mention anything worth checking next.${more}`;
 		case 'synth':

@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import { page } from '../panels';
 import type { StudioServices } from '../services';
 import { charBudget, fitHistory, formatProject } from './context';
-import { Attachment, diagnosticsAttachment, EDITOR_CHARS, fileAttachment, fileLabel, firstModule, moduleSource, projectFacts, runAttachment, runState, selectionAttachment, selectionLabel, timingAttachment } from './gather';
+import { Attachment, diagnosticsAttachment, EDITOR_CHARS, fileAttachment, fileLabel, firstModule, moduleSource, projectFacts, runAttachment, runState, selectionAttachment, selectionLabel, signoffAttachment, timingAttachment } from './gather';
 import { registerInlineEdit } from './inlineEdit';
 import { chat, DEFAULT_PULL, FLIP_MODEL, listModels, ModelInfo, OllamaError, pickModel, remoteHost } from './ollama';
 import { attachment, helpText, parseSlash, pathInstruction, SLASH, slashInstruction, SYSTEM, timingGuide, yosysFormalFixups } from './prompts';
@@ -33,6 +33,7 @@ const ACTIONS: Record<string, { label: string; command: string; icon: string }[]
 	timing: [{ label: 'Open Timing Explorer', command: 'siliconStudio.timing.open', icon: 'graph-line' }],
 	tb: [{ label: 'Run Simulation', command: 'siliconStudio.simulate', icon: 'play' }],
 	sdc: [{ label: 'Open Timing Explorer', command: 'siliconStudio.timing.open', icon: 'graph-line' }],
+	signoff: [{ label: 'Run Physical Verification', command: 'siliconStudio.verify', icon: 'shield' }],
 };
 const ALLOWED_COMMANDS = new Set(Object.values(ACTIONS).flat().map(a => a.command));
 
@@ -67,6 +68,7 @@ interface AiState {
 }
 
 const TIMING_QUESTION = /\b(timing|slack|fmax|wns|tns|critical path|(setup|hold) (time|violation|check)s?)\b/i;
+const SIGNOFF_QUESTION = /\b(drc|lvs|sign-?off|tape[- ]?out|physical verification|corners?|netgen|klayout)\b/i;
 
 interface SendOptions {
 	useFile?: boolean;
@@ -410,6 +412,17 @@ export function registerAssistant(services: StudioServices): void {
 				}
 				attach.push(t);
 				violated = t.violated;
+			} else if (name === 'signoff') {
+				const s = needProject();
+				if (!s) {
+					return;
+				}
+				const v = signoffAttachment(s);
+				if (!v) {
+					answerLocally(display, [], 'There are no physical verification results yet. Run **Place & Route**, then **Physical Verification** (DRC/LVS), and ask me again.');
+					return;
+				}
+				attach.push(v);
 			} else if (name === 'lint' || name === 'synth') {
 				const s = needProject();
 				if (!s) {
@@ -444,6 +457,10 @@ export function registerAssistant(services: StudioServices): void {
 				if (t.violated) {
 					instruction = `${text}\n\n${timingGuide(t.violated)}`;
 				}
+			}
+			const v = !opts.context && store && SIGNOFF_QUESTION.test(text) ? signoffAttachment(store) : undefined;
+			if (v) {
+				attach.unshift(v);
 			}
 		}
 		if (opts.context) {
