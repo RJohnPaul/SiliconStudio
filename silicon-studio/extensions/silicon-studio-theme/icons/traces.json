@@ -1,0 +1,58 @@
+{
+  "iconDefinitions": {
+    "file": {
+      "iconPath": "./file.svg"
+    },
+    "folder": {
+      "iconPath": "./folder.svg"
+    },
+    "open": {
+      "iconPath": "./open.svg"
+    },
+    "chip": {
+      "iconPath": "./chip.svg"
+    },
+    "rtl": {
+      "iconPath": "./rtl.svg"
+    },
+    "sv": {
+      "iconPath": "./sv.svg"
+    },
+    "wave": {
+      "iconPath": "./wave.svg"
+    },
+    "time": {
+      "iconPath": "./time.svg"
+    },
+    "layout": {
+      "iconPath": "./layout.svg"
+    },
+    "report": {
+      "iconPath": "./report.svg"
+    }
+  },
+  "file": "file",
+  "folder": "folder",
+  "folderExpanded": "open",
+  "fileNames": {
+    "silicon.json": "chip"
+  },
+  "fileExtensions": {
+    "v": "rtl",
+    "vh": "rtl",
+    "sv": "sv",
+    "svh": "sv",
+    "vcd": "wave",
+    "fst": "wave",
+    "sdc": "time",
+    "sdf": "time",
+    "spef": "time",
+    "gds": "layout",
+    "gdsii": "layout",
+    "lef": "layout",
+    "def": "layout",
+    "rpt": "report",
+    "log": "report",
+    "lib": "chip"
+  }
+}

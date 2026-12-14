@@ -1,8 +1,5 @@
 import type { Metadata } from 'next';
-import { ReactNode, Suspense } from 'react';
-import SmoothScrollProvider from '../components/animation/smooth-scroll';
-import SiteFooter from '../components/silicon/site-footer';
-import SiteNav from '../components/silicon/site-nav';
+import { ReactNode } from 'react';
 import { fontVariables } from '../utils/font';
 import './globals.css';
 
@@ -25,15 +22,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${fontVariables} overflow-x-clip antialiased`}>
-        <Suspense>
-          <SmoothScrollProvider>
-            <SiteNav />
-            <main className="bg-background-6 text-white">{children}</main>
-            <SiteFooter />
-          </SmoothScrollProvider>
-        </Suspense>
-      </body>
+      <body className={`${fontVariables} overflow-x-clip antialiased`}>{children}</body>
     </html>
   );
 }

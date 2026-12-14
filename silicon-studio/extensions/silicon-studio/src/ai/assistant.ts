@@ -12,6 +12,7 @@ import { page } from '../panels';
 import type { StudioServices } from '../services';
 import { charBudget, fitHistory, formatProject } from './context';
 import { Attachment, diagnosticsAttachment, EDITOR_CHARS, fileAttachment, fileLabel, firstModule, moduleSource, projectFacts, runAttachment, runState, selectionAttachment, selectionLabel, signoffAttachment, timingAttachment } from './gather';
+import { reportsFor } from './reports';
 import { registerInlineEdit } from './inlineEdit';
 import { chat, DEFAULT_PULL, FLIP_MODEL, listModels, ModelInfo, OllamaError, pickModel, remoteHost } from './ollama';
 import { attachment, helpText, parseSlash, pathInstruction, SLASH, slashInstruction, SYSTEM, timingGuide, yosysFormalFixups } from './prompts';
@@ -66,9 +67,6 @@ interface AiState {
 	models: ModelInfo[];
 	error?: string;
 }
-
-const TIMING_QUESTION = /\b(timing|slack|fmax|wns|tns|critical path|(setup|hold) (time|violation|check)s?)\b/i;
-const SIGNOFF_QUESTION = /\b(drc|lvs|sign-?off|tape[- ]?out|physical verification|corners?|netgen|klayout)\b/i;
 
 interface SendOptions {
 	useFile?: boolean;
@@ -263,7 +261,11 @@ export function registerAssistant(services: StudioServices): void {
 			reply.text = fixup ? fixup(res.answer) : res.answer;
 			reply.thinking = res.thinking || undefined;
 			reply.tps = res.tokensPerSecond;
-			if (!res.answer.trim()) {
+			if (res.truncated) {
+				reply.error = { kind: 'other', text: 'Generation reached the token limit. The answer may be incomplete. Ask for a smaller section.' };
+				reply.actions = undefined;
+				reply.target = undefined;
+			} else if (!res.answer.trim()) {
 				reply.error = { kind: 'other', text: 'Flip had nothing to say. Try rephrasing, or choose another model.' };
 			}
 		} catch (e) {
@@ -450,7 +452,8 @@ export function registerAssistant(services: StudioServices): void {
 			}
 			// A question about timing gets the facts /timing uses: from the run summaries alone qwen3:4b called a better
 			// slack "worsening" and invented `opensta -c …`.
-			const t = !opts.context && store && TIMING_QUESTION.test(text) ? timingAttachment(store) : undefined;
+			const reports = !opts.context && store ? reportsFor(text) : [];
+			const t = store && reports.includes('timing') ? timingAttachment(store) : undefined;
 			if (t) {
 				// first: a small context window cuts the message from its end
 				attach.unshift(t.unchecked ? { label: t.label, text: `### Timing\n${t.unchecked}` } : t);
@@ -458,9 +461,17 @@ export function registerAssistant(services: StudioServices): void {
 					instruction = `${text}\n\n${timingGuide(t.violated)}`;
 				}
 			}
-			const v = !opts.context && store && SIGNOFF_QUESTION.test(text) ? signoffAttachment(store) : undefined;
+			const v = store && reports.includes('signoff') ? signoffAttachment(store) : undefined;
 			if (v) {
 				attach.unshift(v);
+			}
+			for (const kind of reports) {
+				if (store && kind !== 'timing' && kind !== 'signoff') {
+					const run = store.latest(kind);
+					if (run) {
+						attach.unshift({ label: run.id, text: attachment('Latest ' + kind + ' run', runAttachment(store, run)) });
+					}
+				}
 			}
 		}
 		if (opts.context) {

@@ -18,6 +18,7 @@ export interface ChatMessage {
 }
 
 export interface ChatStats {
+	truncated?: boolean;
 	evalCount?: number;
 	/** generated tokens per second */
 	tokensPerSecond?: number;
@@ -221,7 +222,7 @@ async function stream(req: ChatRequest, alive: () => void): Promise<{ answer: st
 				model: req.model,
 				messages: req.messages,
 				stream: true,
-				options: { temperature: req.temperature, num_ctx: req.numCtx },
+				options: { temperature: req.temperature, num_ctx: req.numCtx, num_predict: req.model.split(':')[0] === FLIP_MODEL ? 2048 : undefined },
 			}),
 			signal: req.signal,
 		});
@@ -240,13 +241,16 @@ async function stream(req: ChatRequest, alive: () => void): Promise<{ answer: st
 	let reasoning = '';
 	const stats: ChatStats = {};
 	const take = (objs: unknown[]) => {
-		for (const o of objs as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; eval_count?: number; eval_duration?: number }[]) {
+		for (const o of objs as { message?: { content?: string; thinking?: string }; error?: string; done?: boolean; done_reason?: string; eval_count?: number; eval_duration?: number }[]) {
 			if (o.error) {
 				throw httpError(500, JSON.stringify({ error: o.error }), req.model);
 			}
 			content += o.message?.content ?? '';
 			reasoning += o.message?.thinking ?? '';
 			if (o.done) {
+				if (o.done_reason === 'length') {
+					stats.truncated = true;
+				}
 				stats.evalCount = o.eval_count;
 				stats.tokensPerSecond = o.eval_count && o.eval_duration ? o.eval_count / (o.eval_duration / 1e9) : undefined;
 			}

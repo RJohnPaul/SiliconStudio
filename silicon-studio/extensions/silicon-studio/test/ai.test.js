@@ -635,3 +635,20 @@ test('cornerOf names the one liberty corner', () => {
 	assert.strictEqual(cornerOf('nangate45 NangateOpenCellLibrary_typical.lib'), 'typical');
 	assert.strictEqual(cornerOf(undefined), undefined);
 });
+
+test('Tapeout requests enforce the bundled limit even on older installs and flag truncated answers', async () => {
+	let options;
+	const { server, url } = await fakeOllama((req, res) => {
+		let data = '';
+		req.on('data', chunk => data += chunk).on('end', () => {
+			options = JSON.parse(data).options;
+			res.end(JSON.stringify({ message: { content: 'module partial' }, done: true, done_reason: 'length' }));
+		});
+	});
+	try {
+		const reply = await chat({ endpoint: url, model: 'tapeout:latest', messages: [{ role: 'user', content: 'test' }] });
+		assert.deepStrictEqual([options.num_predict, reply.truncated], [2048, true]);
+	} finally {
+		server.close();
+	}
+});

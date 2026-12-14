@@ -32,7 +32,7 @@ const RevealAnimation = ({
   children,
   duration = 0.6,
   delay = 0,
-  offset = 60,
+  offset = 28,
   instant = false,
   start = 'top 90%',
   end = 'top 50%',
@@ -50,6 +50,11 @@ const RevealAnimation = ({
   useGSAP(() => {
     const element = elementRef.current;
     if (!element) {
+      return;
+    }
+
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      element.style.opacity = '1';
       return;
     }
 
@@ -81,7 +86,7 @@ const RevealAnimation = ({
       // gsap.from() - animate FROM the specified values to normal
       animationProps = {
         opacity: 0,
-        filter: 'blur(16px)',
+        filter: 'blur(5px)',
         duration: duration,
         delay: delay,
         ease: useSpring && spring ? spring : 'power2.out',

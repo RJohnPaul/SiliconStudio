@@ -51,8 +51,8 @@ export function Hero() {
                   className="transition-transform duration-300 group-hover/tactile:translate-x-0.5"
                 />
               </TactileLink>
-              <TactileLink href="#model" tone="graphite">
-                Meet the model
+              <TactileLink href="#explore" tone="graphite">
+                Explore in 3D
               </TactileLink>
             </div>
           </RevealAnimation>

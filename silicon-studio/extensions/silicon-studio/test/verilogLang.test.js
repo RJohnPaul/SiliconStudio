@@ -407,3 +407,13 @@ test('Johnson template and testbench: outline material and cross-file navigation
 	// $dumpvars(0, johnson_counter_tb) names the module itself
 	assert.deepStrictEqual(V.definitionAt(fs_, 'tb.v', at(t, 'johnson_counter_tb)')).map(l => l.key), ['tb.v']);
 });
+
+test('Signal Map resolves legacy ports once and preserves internal buses', () => {
+	const m = V.parse('module top(clk, q); input clk; output [7:0] q; reg [7:0] q; wire [3:0] data; endmodule').modules[0];
+	assert.deepStrictEqual(V.moduleSignals(m).map(d => [d.name, d.width]), [['clk', ''], ['q', '[7:0]'], ['data', '[3:0]']]);
+});
+
+test('Copy instance keeps HDL dollar signs and emits plain named connections', () => {
+	const m = V.parse('module foo #(parameter N = $clog2(8))(input clk); endmodule').modules[0];
+	assert.strictEqual(V.instanceSnippet(m, true), 'foo #(\n\t.N ($clog2(8))\n) u_foo (\n\t.clk (clk)\n);');
+});

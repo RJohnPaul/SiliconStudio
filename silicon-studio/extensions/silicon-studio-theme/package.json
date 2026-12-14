@@ -1,7 +1,7 @@
 {
   "name": "silicon-studio-theme",
   "displayName": "Silicon Studio Look",
-  "description": "Silicon Dark and Silicon Light, and the default layout of Silicon Studio. It has no code, so the look also applies in Restricted Mode, when the silicon-studio extension is turned off.",
+  "description": "Silicon Dark, Light and Copper themes, chip-design file icons and the default Silicon Studio layout.",
   "version": "0.1.0",
   "publisher": "vscode",
   "license": "MIT",
@@ -22,6 +22,11 @@
         "label": "Silicon Light",
         "uiTheme": "vs",
         "path": "./themes/silicon-light-color-theme.json"
+      },
+      {
+        "label": "Silicon Copper",
+        "uiTheme": "vs-dark",
+        "path": "./themes/silicon-copper-color-theme.json"
       }
     ],
     "configurationDefaults": {
@@ -49,7 +54,15 @@
         "*.def": "plaintext",
         "*.spef": "plaintext",
         "*.expected": "plaintext"
+      },
+      "workbench.iconTheme": "silicon-traces"
+    },
+    "iconThemes": [
+      {
+        "id": "silicon-traces",
+        "label": "Silicon Traces",
+        "path": "./icons/traces.json"
       }
-    }
+    ]
   }
 }

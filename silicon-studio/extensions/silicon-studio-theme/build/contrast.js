@@ -6,7 +6,7 @@ const over = (fg, bg) => { const f = parse(fg), b = parse(bg); return '#' + [0, 
 const lum = h => { const [r, g, b] = parse(h).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 let failed = 0;
-for (const file of ['silicon-dark-color-theme.json', 'silicon-light-color-theme.json']) {
+for (const file of ['silicon-copper-color-theme.json', 'silicon-dark-color-theme.json', 'silicon-light-color-theme.json']) {
 	const t = require(`${EXT}/themes/${file}`);
 	const c = t.colors;
 	const tok = Object.fromEntries(t.tokenColors.filter(r => r.settings.foreground).map(r => [r.name, r.settings.foreground]));

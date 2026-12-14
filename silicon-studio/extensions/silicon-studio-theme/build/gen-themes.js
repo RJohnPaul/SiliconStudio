@@ -1,4 +1,4 @@
-// Generates themes/silicon-{dark,light}-color-theme.json from two palettes (one key list, so both themes stay
+// Generates themes/silicon-{dark,light,copper}-color-theme.json from two palettes (one key list, so both themes stay
 // complete and in step). Run: node build/gen-themes.js, then node build/contrast.js
 'use strict';
 const fs = require('fs');
@@ -781,7 +781,23 @@ function theme(p) {
 	};
 }
 
-const out = { dark: theme(dark), light: theme(light) };
-fs.writeFileSync(path.join(EXT, 'themes/silicon-dark-color-theme.json'), JSON.stringify(out.dark, null, '\t') + '\n');
-fs.writeFileSync(path.join(EXT, 'themes/silicon-light-color-theme.json'), JSON.stringify(out.light, null, '\t') + '\n');
-console.log('colors', Object.keys(out.dark.colors).length, 'token rules', out.dark.tokenColors.length);
+// Warm copper traces, cool oxide signals, and a charcoal die.
+const copper = {
+	...dark, name: 'Silicon Copper',
+	shell: '#100F12', side: '#17151A', editor: '#1B191E', raised: '#231F25', raised2: '#302831', sunken: '#141216',
+	border: '#392F35', borderStrong: '#58454A', hairline: '#2C262D',
+	fg: '#E7DBD2', fgStrong: '#FFF4E7', muted: '#B2A4AB', faint: '#907F89', disabled: '#705E68',
+	accent: '#FFAC73', accentBright: '#FFC494', accentText: '#FFC494', onAccent: '#241410',
+	sky: '#75DCD3', copper: '#FFA76C', violet: '#C6B2FF',
+	lineHl: '#262127', selection: '#493139', lineNo: '#908089', lineNoActive: '#FFD4B0',
+	hover: '#FFDCBA12', listSel: '#FFAC7321',
+	syn: {
+		...dark.syn, keyword: '#FFAB77', storage: '#83DAD5', module: '#FFDA91', instance: '#F5BF96',
+		comment: '#A4949F', variable: '#E7DBD2', number: '#CCB6FF', operator: '#8EDFD2', func: '#A6C9FF',
+	},
+};
+for (const [name, palette] of Object.entries({ dark, light, copper })) {
+	const output = theme(palette);
+	fs.writeFileSync(path.join(EXT, `themes/silicon-${name}-color-theme.json`), JSON.stringify(output, null, '\t') + '\n');
+	console.log(output.name, 'colors', Object.keys(output.colors).length, 'token rules', output.tokenColors.length);
+}

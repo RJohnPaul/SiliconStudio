@@ -174,6 +174,9 @@ function readRunFile(store: RunStore, run: RunRecord, rel: string): string | und
 /** A run's result for the model: status, summary, tool messages and, when it failed, the end of its log. */
 export function runAttachment(store: RunStore, run: RunRecord): string {
 	const lines = [`${KIND_LABEL[run.kind]} run ${run.id}: ${run.status}`, `Summary: ${run.summary}`];
+	if (new Staleness(store).isStale(run)) {
+		lines.push('The design or settings changed after this run. These results may be out of date.');
+	}
 	if (run.diagnostics.errors || run.diagnostics.warnings) {
 		lines.push(`${run.diagnostics.errors} errors, ${run.diagnostics.warnings} warnings`);
 	}

@@ -288,6 +288,12 @@
     },
     "commands": [
       {
+        "command": "siliconStudio.signalMap",
+        "title": "Browse Signals and Ports…",
+        "category": "Silicon Studio",
+        "icon": "$(circuit-board)"
+      },
+      {
         "command": "siliconStudio.newProject",
         "title": "New Project…",
         "category": "Silicon Studio",
@@ -582,6 +588,12 @@
       }
     ],
     "keybindings": [
+      {
+        "command": "siliconStudio.signalMap",
+        "key": "ctrl+alt+g",
+        "mac": "cmd+alt+g",
+        "when": "editorTextFocus && (editorLangId == verilog || editorLangId == systemverilog)"
+      },
       {
         "command": "siliconStudio.ai.focus",
         "key": "ctrl+l",
@@ -893,6 +905,11 @@
         }
       ],
       "editor/title": [
+        {
+          "command": "siliconStudio.signalMap",
+          "when": "resourceLangId == verilog || resourceLangId == systemverilog",
+          "group": "navigation@4"
+        },
         {
           "command": "siliconStudio.openCockpit",
           "when": "(resourceLangId == verilog || resourceLangId == systemverilog) && siliconStudio.hasProject",

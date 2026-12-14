@@ -1408,23 +1408,31 @@ export function moduleSignature(m: Module): string {
 const snippetEscape = (s: string) => s.replace(/[$}\\]/g, '\\$&');
 
 /** A snippet that instantiates m with every named port, aligned: `.clk   (${3:clk}),`. */
-export function instanceSnippet(m: Module): string {
+export function instanceSnippet(m: Module, plain = false): string {
 	let n = 1;
-	const name = snippetEscape(m.name);
+	const escape = plain ? (s: string) => s : snippetEscape;
+	const field = (value: string) => plain ? value : `\${${n++}:${snippetEscape(value)}}`;
+	const name = escape(m.name);
 	const params = m.params.filter(p => p.kind === 'parameter');
 	const out: string[] = [];
 	if (params.length) {
 		const pw = Math.max(...params.map(p => p.name.length));
 		out.push(`${name} #(`);
-		params.forEach((p, i) => out.push(`\t.${snippetEscape(p.name.padEnd(pw))} (\${${n++}:${snippetEscape(p.value || p.name)}})${i < params.length - 1 ? ',' : ''}`));
-		out.push(`) \${${n++}:u_${name}} (`);
+		params.forEach((p, i) => out.push(`\t.${escape(p.name.padEnd(pw))} (${field(p.value || p.name)})${i < params.length - 1 ? ',' : ''}`));
+		out.push(`) ${field('u_' + m.name)} (`);
 	} else {
-		out.push(`${name} \${${n++}:u_${name}} (`);
+		out.push(`${name} ${field('u_' + m.name)} (`);
 	}
 	const w = Math.max(0, ...m.ports.map(p => p.name.length));
-	m.ports.forEach((p, i) => out.push(`\t.${snippetEscape(p.name.padEnd(w))} (\${${n++}:${snippetEscape(p.name)}})${i < m.ports.length - 1 ? ',' : ''}`));
-	out.push(');$0');
+	m.ports.forEach((p, i) => out.push(`\t.${escape(p.name.padEnd(w))} (${field(p.name)})${i < m.ports.length - 1 ? ',' : ''}`));
+	out.push(plain ? ');' : ');$0');
 	return out.join('\n');
+}
+
+/** Ports occur twice in non-ANSI modules. Prefer interface order and resolved types. */
+export function moduleSignals(m: Module): Decl[] {
+	const ports = new Set(m.ports.map(p => p.name));
+	return [...m.ports, ...m.decls.filter(d => d.kind === 'signal' && !ports.has(d.name))];
 }
 
 export interface Hover { code?: string; text?: string; key?: string }

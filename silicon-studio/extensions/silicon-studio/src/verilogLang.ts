@@ -189,6 +189,70 @@ export function registerVerilogLanguage(services: StudioServices): void {
 	/** Files plus the key and offset of a position. */
 	const at = async (doc: vscode.TextDocument, pos: vscode.Position) => ({ files: await index.all(), key: doc.uri.toString(), offset: doc.offsetAt(pos) });
 
+	subs.push(vscode.commands.registerCommand('siliconStudio.signalMap', async (uri?: vscode.Uri, start?: number) => {
+		const editor = vscode.window.activeTextEditor;
+		if (!editor || !isHdl(editor.document) || (uri && uri.toString() !== editor.document.uri.toString())) {
+			return vscode.window.showInformationMessage('Open a Verilog or SystemVerilog file to browse its signals.');
+		}
+		const doc = editor.document;
+		const fi = index.doc(doc);
+		const modules = fi.modules.filter(m => m.kind === 'module' && (start === undefined || m.start === start));
+		if (!modules.length) {
+			return vscode.window.showInformationMessage('No matching module in the active file.');
+		}
+		type Entry = vscode.QuickPickItem & { decl?: V.Decl; copy?: V.Module };
+		const picker = vscode.window.createQuickPick<Entry>();
+		picker.title = 'Signal Map';
+		picker.placeholder = 'Search by signal, module, direction or width';
+		picker.matchOnDescription = true;
+		const items: Entry[] = [];
+		for (const m of modules) {
+			items.push({ label: m.name, kind: vscode.QuickPickItemKind.Separator });
+			items.push({ label: '$(copy) Copy instance', description: m.name, copy: m });
+			for (const d of V.moduleSignals(m)) {
+				const icon = d.direction === 'input' ? 'arrow-right' : d.direction === 'output' ? 'arrow-left' : d.direction ? 'arrow-both' : 'symbol-variable';
+				items.push({ label: `$(${icon}) ${d.name}`, description: [m.name, d.direction || 'internal', d.type, d.width, d.dims].filter(Boolean).join('  '), decl: d });
+			}
+		}
+		picker.items = items;
+		const previous = editor.visibleRanges[0];
+		let jumped = false;
+		const changes = vscode.workspace.onDidChangeTextDocument(e => {
+			if (e.document === doc && e.contentChanges.length) {
+				picker.hide();
+			}
+		});
+		picker.onDidChangeActive(([item]) => {
+			const d = item?.decl;
+			if (d) {
+				editor.revealRange(range(fi, d.start, d.end), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+			}
+		});
+		picker.onDidAccept(async () => {
+			const item = picker.selectedItems[0];
+			if (item?.decl) {
+				const r = range(fi, item.decl.start, item.decl.end);
+				editor.selection = new vscode.Selection(r.start, r.end);
+				editor.revealRange(r);
+				jumped = true;
+			}
+			picker.hide();
+			if (item?.copy) {
+				await vscode.env.clipboard.writeText(V.instanceSnippet(item.copy, true));
+				vscode.window.setStatusBarMessage(`Copied ${item.copy.name} instance`, 2500);
+			}
+		});
+		picker.onDidHide(() => {
+			changes.dispose();
+			picker.dispose();
+			if (!jumped && previous && !doc.isClosed) {
+				editor.revealRange(previous, vscode.TextEditorRevealType.AtTop);
+			}
+		});
+		picker.show();
+		return undefined;
+	}));
+
 	// keep the index current: open documents re-parse lazily by version, plus a debounced parse while typing
 	let typing: ReturnType<typeof setTimeout> | undefined;
 	const watcher = vscode.workspace.createFileSystemWatcher(GLOB);
@@ -410,6 +474,7 @@ export function registerVerilogLanguage(services: StudioServices): void {
 				} else if (project && inRtl) {
 					add('Set as Top', 'siliconStudio.selectTop', [m.name], `Make ${m.name} the project's top module`);
 				}
+				add(`$(circuit-board) ${m.ports.length} ports`, 'siliconStudio.signalMap', [doc.uri, m.start], 'Browse signals or copy a named instance');
 				if (flip) {
 					let source = fi.text.slice(m.from, m.to);
 					if (source.length > FLIP_CONTEXT_CHARS) {

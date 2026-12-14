@@ -94,6 +94,10 @@ export function registerInlineEdit(context: vscode.ExtensionContext, access: Mod
 					messages: [{ role: 'system', content: EDIT_SYSTEM }, { role: 'user', content: editPrompt(instruction, original, fenceLanguage(doc) || doc.languageId, name, before, after) }],
 					onUpdate: answer => progress.report({ message: `${answer.split('\n').length} lines · ${model}` }),
 				});
+				if (res.truncated) {
+					vscode.window.showWarningMessage('Flip reached the token limit. Select a smaller section to edit.');
+					return undefined;
+				}
 				return stripFences(res.answer, original);
 			} catch (e) {
 				if (!abort.signal.aborted) {

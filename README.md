@@ -189,6 +189,17 @@ place and route, signoff and export.
 
 <br />
 
+## Customize the editor
+
+Choose **Silicon Copper** under **Preferences → Color Theme** for a charcoal editor with copper
+keywords and turquoise signals. **Silicon Traces** is the default file icon theme for chip projects.
+Change it under **Preferences → File Icon Theme**.
+
+Open a Verilog or SystemVerilog file and press **⌘⌥G** on Mac or **Ctrl+Alt+G** elsewhere to open
+**Signal Map**. Filter by module, direction, bus width or name. Arrow keys preview declarations,
+Enter jumps to a signal, and **Copy instance** copies a named-port instantiation. Click the port
+count above a module to narrow the list to that module.
+
 ## Flip, the on-device assistant
 
 <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/silicon-studio/extensions/silicon-studio/resources/flip-mascot.svg" width="110" align="right" alt="Flip" />
@@ -204,6 +215,10 @@ nothing leaves your Mac, and it can see the active file, `silicon.json`, the Pro
 | `/tb` `/assert` | Write a testbench or formal properties for the module |
 | `/sdc` `/timing` `/synth` | Write constraints, read a timing path, read a synthesis report |
 | **Ask Flip** lenses | Above every module and on every timing path |
+
+Ask “How many cells did synthesis map?” or “Which assertion failed?” and Flip can attach the
+latest relevant run automatically. The local classifier can also select lint, simulation, timing
+and physical verification reports. Asking a question leaves the runs unchanged.
 
 Flip has moods that follow the flow: thinking, happy when a step passes, worried after a failure, asleep when Ollama is off.
 

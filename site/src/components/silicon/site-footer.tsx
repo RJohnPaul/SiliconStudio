@@ -20,6 +20,7 @@ const columns = [
   {
     title: 'Start',
     links: [
+      { href: '/docs', label: 'Docs & counter lab' },
       { href: '#flip', label: 'Meet Flip' },
       { href: '#gamify', label: 'Gamify Studio' },
       { href: '#get', label: 'Download' },

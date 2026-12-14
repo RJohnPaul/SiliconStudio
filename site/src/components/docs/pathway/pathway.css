@@ -1,0 +1,445 @@
+.docs .pathway {
+  max-width: 1360px;
+  margin: auto;
+  padding: 30px 4% 76px;
+}
+.pathway .tour-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-direction: row-reverse;
+  gap: 14px;
+  margin: 0 0 22px;
+}
+.pathway .tour-title h1 {
+  font-size: clamp(30px, 3vw, 46px);
+}
+.pathway .tour-title div,
+.tour-title :is(a, span) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+  font-size: 14px;
+}
+.pathway .tour-title span:last-of-type {
+  color: var(--mint);
+}
+.pathway .journey {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(326px, 29vw, 375px);
+  grid-template-areas: 'stops stops' 'map panel' 'buttons panel';
+  grid-template-rows: auto 1fr auto;
+  border: 1px solid #ffffff1f;
+  background: #0e1217;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.pathway .journey-stops {
+  grid-area: stops;
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  border-bottom: 1px solid var(--line);
+  padding: 0 10px;
+}
+.pathway button {
+  transition:
+    color 0.17s ease-out,
+    background-color 0.17s ease-out,
+    scale 0.17s ease-out;
+}
+.pathway button:active:not(:disabled) {
+  scale: 0.97;
+}
+.pathway .journey-stops button {
+  position: relative;
+  justify-content: center;
+  gap: 7px;
+  color: #acb4bd;
+  font-size: 13px;
+  min-height: 56px;
+}
+.pathway .journey-stops b {
+  font-weight: 500;
+}
+.pathway .journey-stops span {
+  font: 12px var(--mono);
+  color: #768491;
+}
+.pathway .journey-stops [aria-current] {
+  background: linear-gradient(0deg, #39d6b716, transparent);
+  box-shadow: inset 0 -2px var(--mint);
+  color: white;
+}
+.pathway .journey-stops [aria-current] span {
+  color: var(--mint);
+}
+.pathway .mapboard {
+  grid-area: map;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  background:
+    radial-gradient(ellipse at center, #15283777, transparent 78%),
+    radial-gradient(circle, #93c3ed1a 1px, transparent 1px) center/18px 18px,
+    #080e14;
+}
+.pathway .map-hud,
+.pathway .map-foot,
+.pathway .map-foot div,
+.map-hud span,
+.pathway .tour-buttons,
+.pathway .tour-buttons div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pathway .map-hud {
+  height: 46px;
+  font: 12px var(--mono);
+  padding: 0 20px;
+  letter-spacing: 0.02em;
+  color: #bbc9d6;
+}
+.map-hud span {
+  gap: 8px;
+}
+.pathway .map-hud svg {
+  font-size: 16px;
+  color: var(--mint);
+}
+.pathway canvas {
+  width: 100%;
+  height: clamp(350px, 49vh, 535px);
+  display: block;
+  flex: 1 0 auto;
+  min-height: 0;
+  touch-action: none;
+}
+.pathway .map-foot {
+  gap: 10px;
+  min-height: 56px;
+  padding: 4px 17px 8px;
+  color: #a7b5c4;
+  font-size: 13px;
+}
+.pathway .map-foot div {
+  border: 1px solid #ffffff20;
+  background: #111a23;
+  border-radius: 10px;
+  padding: 2px;
+}
+.pathway .map-foot button {
+  width: 34px;
+  height: 32px;
+  justify-content: center;
+  border-radius: 7px;
+  font-size: 17px;
+}
+.pathway .map-foot [aria-pressed='true'] {
+  color: var(--mint);
+  background: #18322f;
+}
+.pathway .guide-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  padding: clamp(18px, 2.1vw, 30px);
+  gap: 20px;
+  background: linear-gradient(145deg, #151c24, #0f141a 60%);
+}
+.pathway .stop-label {
+  color: var(--mint);
+  font: 12px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+}
+.pathway h2 {
+  font-weight: 600;
+  font-size: clamp(24px, 2vw, 30px);
+  letter-spacing: -0.04em;
+  line-height: 1.22;
+  margin: 12px 0;
+}
+.docs .pathway p {
+  font-size: 15px;
+  line-height: 1.72;
+  color: #b9c4ce;
+}
+.pathway .live-values {
+  margin-top: auto;
+  font: 14px var(--mono);
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.pathway output {
+  display: block;
+  color: #ffcc96;
+  line-height: 1.55;
+  padding-bottom: 10px;
+}
+.pathway .bit-row {
+  display: grid;
+  grid-template-columns: 32px repeat(4, 1fr) 25px;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+  color: #bdc8d6;
+}
+.pathway .bit-row span:last-child {
+  text-align: right;
+}
+.pathway .bit-row button {
+  height: 36px;
+  background: #0b1017;
+  justify-content: center;
+  border: 1px solid #ffffff20;
+  border-radius: 7px;
+}
+.pathway .bit-row [aria-pressed='true'] {
+  background: #163d3a;
+  color: #80f2d9;
+  border-color: #4cceac66;
+}
+.pathway .choose button {
+  font-size: 12px;
+  border: 0;
+  height: 27px;
+}
+.pathway .bit-row.choose [aria-pressed='true'] {
+  color: #ffcc96;
+  background: #443327;
+}
+.pathway button.traced {
+  border-color: #d8b792;
+}
+.pathway .live-values small {
+  display: block;
+  margin-top: 12px;
+  font: 13px var(--font-manrope);
+  color: var(--mute);
+}
+.pathway .clock-it {
+  border-radius: 8px;
+  background: #34271c;
+  color: #ffcc96;
+  width: 100%;
+  justify-content: center;
+  padding: 12px;
+  margin-top: 15px;
+}
+.pathway .tour-buttons {
+  grid-area: buttons;
+  border-top: 1px solid var(--line);
+  padding: 14px 18px;
+  gap: 10px;
+}
+.pathway .tour-buttons div {
+  gap: 8px;
+}
+.pathway .tour-buttons button {
+  font-weight: 600;
+  padding: 0 15px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid #ffffff20;
+  justify-content: center;
+  font-size: 14px;
+}
+.pathway .tour-buttons .forward {
+  background: var(--mint);
+  color: #0b2323;
+  min-width: 156px;
+}
+.pathway .tour-buttons .play svg {
+  color: var(--mint);
+}
+.pathway .reading {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 5%;
+  padding: 25px 0;
+}
+.pathway .reading h2 {
+  font-size: 21px;
+}
+.pathway .source p {
+  padding: 0 20px 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pathway .brief {
+    animation: brief-in 0.22s ease-out both;
+  }
+}
+@keyframes brief-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 1120px) {
+  .pathway .journey-stops button {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 12px;
+    padding-block: 7px;
+  }
+  .pathway .map-foot {
+    font-size: 12px;
+    padding-inline: 10px;
+  }
+  .pathway .tour-buttons button {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+  .pathway .tour-buttons {
+    padding-inline: 11px;
+  }
+}
+@media (max-width: 880px) {
+  .docs .pathway {
+    max-width: 750px;
+    padding-top: 18px;
+  }
+  .pathway .journey {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'stops' 'map' 'buttons' 'panel';
+    grid-template-rows: auto;
+  }
+  .pathway .guide-panel {
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+  .pathway canvas {
+    height: min(56vw, 405px);
+  }
+  .pathway .reading {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+@media (max-width: 660px) {
+  .pathway .tour-title {
+    display: block;
+    margin-bottom: 14px;
+  }
+  .pathway .tour-title h1 {
+    margin-top: 8px;
+  }
+  .pathway .tour-title div,
+  .tour-title :is(a, span) {
+    font-size: 12px;
+  }
+  .pathway .journey {
+    border-radius: 14px;
+  }
+  .pathway .journey-stops b {
+    display: none;
+  }
+  .pathway .journey-stops {
+    padding: 0;
+  }
+  .pathway .journey-stops button {
+    min-height: 40px;
+  }
+  .pathway .journey-stops span {
+    font-size: 13px;
+  }
+  .pathway .map-hud {
+    padding-inline: 12px;
+    height: 36px;
+    font-size: 11px;
+  }
+  .pathway .map-foot {
+    min-height: 43px;
+    padding: 3px 8px 7px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .pathway .map-foot button {
+    width: 30px;
+    height: 29px;
+  }
+  .pathway .tour-buttons {
+    padding: 9px 8px;
+    gap: 5px;
+  }
+  .pathway .tour-buttons div {
+    gap: 5px;
+  }
+  .pathway .tour-buttons button {
+    height: 39px;
+    gap: 6px;
+    font-size: 12px;
+    padding: 0 9px;
+  }
+  .pathway .tour-buttons .forward {
+    min-width: 0;
+  }
+  .pathway .guide-panel {
+    gap: 16px;
+  }
+  .pathway h2 {
+    margin: 8px 0;
+  }
+  .docs .pathway p {
+    font-size: 14px;
+  }
+}
+
+@media (min-width: 881px) and (max-height: 830px) {
+  .docs .pathway {
+    padding-top: 16px;
+  }
+  .pathway .tour-title {
+    margin-bottom: 13px;
+  }
+  .pathway .tour-title h1 {
+    font-size: 32px;
+  }
+  .pathway .journey-stops button {
+    min-height: 42px;
+  }
+  .pathway .map-hud {
+    height: 36px;
+  }
+  .pathway .map-foot {
+    min-height: 42px;
+  }
+  .pathway .tour-buttons {
+    padding-block: 9px;
+  }
+  .pathway .guide-panel {
+    padding: 19px;
+    gap: 12px;
+  }
+  .docs .pathway p {
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  .pathway .bit-row {
+    margin: 6px 0;
+  }
+  .pathway canvas {
+    height: clamp(288px, calc(100svh - 351px), 430px);
+  }
+}
+@media (max-width: 370px) {
+  .pathway .tour-buttons button {
+    gap: 4px;
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .pathway .guide-panel {
+    padding: 13px;
+  }
+  .pathway .live-values {
+    font-size: 12px;
+  }
+}

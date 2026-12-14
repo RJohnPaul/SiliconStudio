@@ -128,3 +128,24 @@ TODO:
 - [ ] `/assert`: 3 of 7 property sets do not prove.
 - [ ] How-to: one of two still invents a command id.
 - [ ] Rerun the full eval for round 1 and qwen3:4b-instruct on the round-2 test set.
+
+## Local report selection
+
+Flip uses a separate multinomial logistic regression model for short free-form questions. It chooses one
+of synthesis, lint, simulation, formal, timing, physical verification or no report. Explicit timing and
+signoff terms retain priority and can select both reports. Low-confidence predictions abstain. This
+only reads existing runs and never starts an EDA job.
+
+The training set is 168 short phrases in `train/reports.js`. The trainer uses binary word and word-pair
+features, full-batch optimization and fixed rounding. It requires Node and compiled extension output.
+From the extension directory, run these commands to reproduce the weights and check routing.
+
+```sh
+../../node_modules/.bin/tsc -p .
+node flip-model/train/reports.js
+../../node_modules/.bin/tsc -p .
+node --test test/reportRouting.test.js
+```
+
+The 40 handwritten questions measure report selection against the previous explicit rules. They cover
+a small vocabulary and do not measure Tapeout's answer accuracy. The language model weights are unchanged.

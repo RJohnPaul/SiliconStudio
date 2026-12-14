@@ -18,3 +18,40 @@ npm run build
 - When `silicon-flip` ships (see `silicon-studio/extensions/silicon-studio/flip-model/README.md`), replace
   the "still in training" note in `flip.tsx` with its measured results against qwen3:4b-instruct.
 - Add a download link once there is a published DMG.
+
+## Documentation and labs
+
+Open `/docs` for the interactive die floorplan, `/docs/metal-stack` for the routing layers and
+`/docs/clock-tree` for clock distribution. Each model is an illustrative diagram with selectable
+parts and a practice question. The homepage uses the same Three.js scenes. They load as they
+approach the viewport and render on interaction. Drag the canvas or focus it and use the arrow
+keys to rotate. With WebGL disabled, the part descriptions and exercises remain available.
+
+The Johnson counter lab lives at `/docs/counter` and timing report comparison at `/docs/compare`.
+Older shared counter URLs that include setup parameters redirect to the lab.
+Add guide sections in `src/components/docs/guides.ts` or `src/components/docs/lessons.ts`. MiniSearch indexes their titles, text
+and code in the browser. Use Cmd/Ctrl+K to focus search and arrow keys to select a result.
+
+The counter preview calculates ideal transitions in TypeScript. The ZIP includes the matching
+Verilog, a self-checking testbench, SDC constraints and silicon.json. To check all 32 configurations
+with Node 24, Icarus Verilog and vvp on PATH, run `node test/counter.mjs` from this directory.
+
+The timing comparison reads the metrics and clocks in Silicon Studio timing_paths.json files
+locally. It displays reported fmax without estimating missing values. The sample is a 5 ns ring
+counter run. Selecting a file clears the example pair. File contents are never put in shared URLs.
+
+### Pathway
+
+At `/docs/pathway`, follow an unsigned four-bit ADD through nine stops. The seven nested
+maps use a common coordinate system. The scale indicates magnification within this teaching
+diagram. It does not represent a measured layout or transistor timing. The last two steps
+return to the adder and the core for carry propagation and clocked writeback.
+
+Choose a numbered stop, tap the diagram, or use Play tour. When the map has focus, use the
+left and right arrow keys to change steps, + and − to zoom, and 0 to recenter. On touch
+screens pinch to zoom and drag the magnified view. The waveform button pauses signal motion.
+Reduced motion skips camera travel and moving signals. Change R1 and R2 at any stop and
+choose the bit to trace in the adder. Use the clock on the final step to write R3.
+
+Pathway lives in `src/components/docs/pathway/`. The lesson text in `operation.ts` feeds
+the local search index. Run `node test/pathway.mjs` with Node 24 to check every input pair.

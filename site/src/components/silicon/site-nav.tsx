@@ -3,15 +3,18 @@
 import { TactileLink } from './ui/tactile-button';
 import { GithubLogoIcon } from '@phosphor-icons/react';
 import { useLenis } from 'lenis/react';
+import Link from 'next/link';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { cn } from '@/src/utils/cn';
 
 const links = [
+  { href: '#explore', label: '3D Lab' },
   { href: '#flow', label: 'Flow' },
   { href: '#flip', label: 'Flip' },
   { href: '#gamify', label: 'Gamify' },
   { href: '#model', label: 'Model' },
+  { href: '/docs', label: 'Docs' },
   { href: '#faq', label: 'FAQ' },
 ];
 
@@ -58,7 +61,7 @@ const SiteNav = () => {
       <nav
         aria-label="Main"
         className={cn(
-          'mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-4 rounded-full border py-2 pr-2 pl-3 backdrop-blur-xl backdrop-saturate-150 transition-[background-color,border-color,box-shadow] duration-500',
+          'mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-1 sm:gap-4 rounded-full border py-2 pr-2 pl-3 backdrop-blur-xl backdrop-saturate-150 transition-[background-color,border-color,box-shadow] duration-500',
           scrolled
             ? 'border-white/10 bg-[#0a0b0f]/80 shadow-[0_12px_40px_-12px_rgb(0_0_0/0.8),inset_0_1px_0_rgb(255_255_255/0.06)]'
             : 'border-white/6 bg-white/[0.03] shadow-[inset_0_1px_0_rgb(255_255_255/0.05)]'
@@ -73,12 +76,12 @@ const SiteNav = () => {
             className="size-8 rounded-full"
             priority
           />
-          <span className="font-manrope text-tagline-2 font-semibold whitespace-nowrap text-white">
+          <span className="font-manrope hidden min-[370px]:inline text-tagline-2 font-semibold whitespace-nowrap text-white">
             Silicon Studio
           </span>
         </a>
 
-        <ul className="hidden items-center gap-0.5 rounded-full bg-white/[0.03] p-1 ring-1 ring-white/6 md:flex">
+        <ul className="hidden items-center gap-0.5 rounded-full bg-white/[0.03] p-1 ring-1 ring-white/6 lg:flex">
           {links.map((link) => (
             <li key={link.href}>
               <a
@@ -98,6 +101,7 @@ const SiteNav = () => {
         </ul>
 
         <div className="flex items-center gap-1.5">
+          <Link className="px-2 text-sm font-medium text-white lg:hidden" href="/docs">Docs</Link>
           <a
             href={REPO}
             target="_blank"
