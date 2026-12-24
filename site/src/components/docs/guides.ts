@@ -1,5 +1,5 @@
 import { manual } from './manual';
-import { studies } from './studies';
+import { papers, library } from './papers';
 import { pathwayGuide } from './pathway/operation';
 import { visualGuides, workshops } from './lessons';
 export type Topic = { title: string; body: string; code?: string };
@@ -223,7 +223,8 @@ const coreGuides: Guide[] = [
 export const guides: Guide[] = [
   ...visualGuides,
   pathwayGuide,
-  ...studies,
+  library,
+  ...papers,
   ...['Start here', 'Design & verify', 'Implementation', 'Reference'].flatMap((group) =>
     [...coreGuides, ...workshops].filter((g) => g.group === group)
   ),

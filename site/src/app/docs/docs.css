@@ -658,3 +658,40 @@
 }
 
 .docs .sweep + .start-pathway { margin-top: 18px; }
+
+.docs .reading-paths, .docs .knowledge {
+  padding: clamp(16px, 4vw, 30px);
+  background: linear-gradient(135deg,#122826,#0a1016 70%);
+  border: 1px solid #5be5cb33;
+  border-radius: 18px;
+}
+.docs .reading-paths h2 { font-size: 25px; font-weight: 600; letter-spacing: -.04em }
+.docs .reading-row { border-bottom: 1px solid var(--line); padding: 18px 0; display: grid; grid-template-columns: 110px 1fr; gap: 10px }
+.docs .reading-row a { display:block; color:#ced7dc; padding: 3px 0 }
+.docs .reading-row a:hover, .docs .paper-card:hover strong {color:var(--mint)}
+.docs .reading-links,.docs .track-links {display:flex;gap:10px 18px;flex-wrap:wrap;margin-top:20px}
+.docs .reading-links, .docs .knowledge a, .docs .paper-ref {color:var(--mint);font-size:14px}
+.docs .track-links a {font-size:13px;border-radius:8px;padding:6px 10px;border:1px solid var(--line)}
+.docs .reading-paths summary,.docs .knowledge summary {padding:14px 0;font-weight:600}
+.docs .paper-card {display:grid;gap:7px;padding:21px 0;border-bottom:1px solid var(--line)}
+.docs .paper-card small {font:11px var(--mono);letter-spacing:.06em;color:var(--mint);text-transform:uppercase}
+.docs .paper-card strong {font-size:19px;letter-spacing:-.025em;font-weight:600}
+.docs .paper-card > span {color:#acb5be}
+.docs .paper-card strong span {color:var(--mint)}
+.docs .paper-ref {display:block;padding:10px 0;border-bottom:1px solid var(--line)}
+.docs .knowledge details[open] {margin-bottom:16px}
+.docs .knowledge p {color:#d2dddc}
+@media(max-width:950px){.docs .docHome {display:none}}
+@media(max-width:760px){.docs .bar {gap:9px}}
+@media(max-width:540px){.docs .reading-row {grid-template-columns:1fr}.docs .bar .get {font-size:0;gap:0}}
+@media(max-width:380px){.docs .bar .get{display:none}.docs .brand{font-size:13px}}
+
+.docs .skew-model {margin-bottom:28px}
+.docs .skew-model label,.docs .skew-axis {display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.docs .skew-model input {display:block;width:100%;accent-color:var(--mint);margin:14px 0 6px;cursor:pointer}
+.docs .skew-axis {font:13px var(--mono);color:#c3cdd3}
+.docs .skew-line {margin:22px 0}
+.docs .skew-rail {height:10px;position:relative;background:#ff884435;margin-top:10px}
+.docs .skew-rail i,.docs .skew-rail b {position:absolute;inset-block:0;background:#50e8c080}
+.docs .skew-rail b {inset-block:-4px;width:2px;background:white}
+.docs .skew-model button {color:var(--mint);margin-top:12px}

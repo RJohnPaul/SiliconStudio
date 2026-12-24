@@ -9,12 +9,13 @@ export default function Research() {
     <main className="bg-background-6 min-h-screen text-white">
       <nav className="main-container flex justify-between pt-8">
         <Link href="/">← Silicon Studio</Link>
-        <Link href="/docs">Documentation →</Link>
+        <Link href="/docs/research">Research library →</Link>
       </nav>
       <Journal index />
       <div className="main-container pb-20">
         <h2 className="mb-5 text-3xl">Experiment files</h2>
         {[
+          ['rtl-labs.zip','Four RTL experiments, testbenches and results'],
           ['pwm.json', 'PWM synthesis and routing results'],
           ['timing.json', 'Timing histogram samples'],
           ['benchmark.zip', 'Benchmark source and instructions'],

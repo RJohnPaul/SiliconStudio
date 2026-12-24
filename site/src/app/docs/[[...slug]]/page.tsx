@@ -9,7 +9,10 @@ import {
   CaretDownIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { guides, url } from '@/src/components/docs/guides';
+import { library, papers } from '@/src/components/docs/papers';
+import { ReadingPaths, Collection, StudyNotes } from '@/src/components/docs/research-library';
 import { BenchChart } from '@/src/components/docs/bench-chart';
+import { Skew } from '@/src/components/docs/skew';
 import { Sweep } from '@/src/components/docs/sweep';
 import { Checkpoint } from '@/src/components/docs/checkpoint';
 import { Explorer } from '@/src/components/docs/explorer';
@@ -52,13 +55,19 @@ export default async function Docs({ params, searchParams }: Props) {
     );
   }
   const view = models.findIndex((m) => m.slug === guide.slug);
+  const paper = papers.find((p) => p.slug === guide.slug);
+  const isIndex = guide === library;
   const menu = (
     <nav aria-label="Documentation">
       {[...new Set(guides.map((g) => g.group))].map((group) => (
         <div key={group}>
           <h2>{group}</h2>
           {guides
-            .filter((g) => g.group === group)
+            .filter(
+              (g) =>
+                g.group === group &&
+                (group !== 'Research' || g === library || g.slug === guide.slug)
+            )
             .map((g) => (
               <a key={g.slug} href={url(g.slug)} aria-current={guide === g ? 'page' : undefined}>
                 {g.slug === 'pathway' ? (
@@ -77,7 +86,8 @@ export default async function Docs({ params, searchParams }: Props) {
       ))}
     </nav>
   );
-  const next = guides[(index + 1) % guides.length];
+  const following = guides[(index + 1) % guides.length];
+  const next = paper && following.group !== 'Research' ? library : following;
   return (
     <div className="frame">
       <aside>{menu}</aside>
@@ -90,24 +100,33 @@ export default async function Docs({ params, searchParams }: Props) {
         </details>
         <div className="eyebrow">
           {guide.group} <span>/</span>{' '}
-          {view >= 0
-            ? 'Interactive model'
-            : guide.slug === 'counter' || guide.slug === 'compare'
-              ? 'Interactive lab'
-              : 'Guide ' + String(index).padStart(2, '0')}
+          {paper
+            ? paper.kind
+            : isIndex
+              ? 'Collections'
+              : view >= 0
+                ? 'Interactive model'
+                : guide.slug === 'counter' || guide.slug === 'compare'
+                  ? 'Interactive lab'
+                  : 'Guide ' + String(index).padStart(2, '0')}
         </div>
         <h1>{guide.title}</h1>
         <p className="intro">{guide.summary}</p>
+        {isIndex && <ReadingPaths />}
+        {guide.slug === 'research/setup-hold' && <Skew />}
         {guide.slug === 'pwm-study' && <Sweep />}
         {guide.slug === 'rust-study' && <BenchChart />}
-        {guide.group === 'Research' && (
-          <Link className="start-pathway" href="/research">
-            Research archive and datasets <ArrowRightIcon />
+        {paper && (
+          <Link
+            href={'/docs/research#step-' + library.topics.findIndex((t) => t.title === paper.track)}
+            className="start-pathway"
+          >
+            ← Research library · {paper.track}
           </Link>
         )}
         {view === 0 && (
-          <Link href="/research" className="start-pathway">
-            Read the research articles <ArrowRightIcon />
+          <Link href="/docs/research" className="start-pathway">
+            Explore the research library <ArrowRightIcon />
           </Link>
         )}
         {view === 0 && (
@@ -124,7 +143,7 @@ export default async function Docs({ params, searchParams }: Props) {
             <h2>
               <a href={'#step-' + i}>{t.title}</a>
             </h2>
-            <p>{t.body}</p>
+            {isIndex ? <Collection track={t.title} /> : <p>{t.body}</p>}
             {t.code && (
               <div className="code">
                 <Copy text={t.code} />
@@ -133,9 +152,10 @@ export default async function Docs({ params, searchParams }: Props) {
             )}
           </section>
         ))}
+        {paper && <StudyNotes paper={paper} />}
         {view >= 0 && <Checkpoint view={view} />}
         <a className="next" href={url(next.slug)}>
-          <span>Next guide</span>
+          <span>{isIndex ? 'Start reading' : paper ? 'Continue' : 'Next guide'}</span>
           {next.title}
           <ArrowRightIcon />
         </a>
@@ -147,6 +167,7 @@ export default async function Docs({ params, searchParams }: Props) {
             {t.title}
           </a>
         ))}
+        {paper && <a href="#references">Sources and materials</a>}
         <a className="repo" href="https://github.com/RJohnPaul/SiliconStudio">
           GitHub <ArrowUpRightIcon />
         </a>

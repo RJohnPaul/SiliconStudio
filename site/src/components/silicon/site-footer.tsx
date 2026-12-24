@@ -7,7 +7,7 @@ const columns = [
       { href: '#flow', label: 'The flow' },
       { href: '#pricing', label: 'License costs' },
       { href: '#screens', label: 'Screens' },
-      { href: '/research', label: 'Research' },
+      { href: '/docs/research', label: 'Research library' },
       { href: '#library', label: 'Guide index' },
       { href: '#tools', label: 'Open tools' },
     ],

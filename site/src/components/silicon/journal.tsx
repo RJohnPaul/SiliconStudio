@@ -39,12 +39,12 @@ export function Journal({ index = false }: { index?: boolean }) {
           </Link>
         ))}
         {index ? (
-          <Link href="/docs" className="text-accent">
-            Explore the documentation →
+          <Link href="/docs/research" className="text-accent">
+            Explore the research library →
           </Link>
         ) : (
-          <Link className="text-accent" href="/research">
-            Research archive &amp; datasets →
+          <Link className="text-accent" href="/docs/research">
+            Research library &amp; experiments →
           </Link>
         )}
       </div>

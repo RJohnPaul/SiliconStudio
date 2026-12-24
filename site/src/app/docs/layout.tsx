@@ -21,6 +21,7 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
             <PathIcon />
             Pathway
           </Link>
+          <Link href="/docs/research" className="path-link">Research</Link>
           <Search />
           <Link className="get" href="/#get">
             Download <ArrowUpRightIcon />
