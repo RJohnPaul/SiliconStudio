@@ -15,7 +15,9 @@ npm run build
 
 ## Installer downloads
 
-The Next.js server streams the two 1.141.5 installers and checksum files from `../dist`. Set `STUDIO_DIST` to use another server directory. For external storage, set `STUDIO_RELEASE_URL` to the directory containing the four assets. If neither is available, the download routes redirect to the matching GitHub v1.141.5 release asset. The local artifacts are excluded from Git. Uploading them and deploying the site are separate release steps.
+The landing page links directly to the GitHub latest release. Upload Silicon-Studio-Setup-x64.exe and Silicon-Studio-arm64.dmg with matching .sha256 files for every release. Use the stable names inside the checksum files. Publish and verify these assets before promoting the site. The /download routes still support older versioned links.
+
+The Rust logo comes from [Simple Icons](https://github.com/simple-icons/simple-icons/blob/develop/icons/rust.svg). Rust and its logo are trademarks of the Rust Foundation.
 
 The six images in `public/images/silicon/pwm` come from the Windows tool environment tested under x64 emulation. For each platform, rerun the shipped PWM example, then copy `place.png`, `cts.png` and `route.png` from the physical run’s image directory. Refresh `routed-pwm.tsx` with the corresponding route and finish metrics.
 

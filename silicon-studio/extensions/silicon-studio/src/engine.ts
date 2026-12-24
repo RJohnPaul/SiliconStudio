@@ -88,7 +88,9 @@ function probeVersion(command: string, ...args: string[]): Promise<string | unde
 			resolve(undefined);
 			return;
 		}
-		const timer = setTimeout(() => child.kill('SIGKILL'), process.platform === 'win32' ? 45000 : 15000);
+		// macOS can spend more than 15 seconds validating OpenROAD at first launch.
+		const coldStart = process.platform === 'darwin' && path.basename(command) === 'openroad';
+		const timer = setTimeout(() => child.kill('SIGKILL'), coldStart || process.platform === 'win32' ? 45000 : 15000);
 		child.stdout?.on('data', d => out += d);
 		child.stderr?.on('data', d => out += d);
 		child.on('error', () => undefined);
