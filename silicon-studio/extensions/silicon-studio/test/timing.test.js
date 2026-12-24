@@ -204,3 +204,28 @@ test('PWM at 0.3 ns: post-synthesis and signoff timing_paths.json', { skip: !fs.
 	assert.ok(post.setup[0].launch > 0, 'propagated clocks after clock tree synthesis');
 	fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('large endpoint reports avoid argument limits and ignore non-finite samples', () => {
+	const endpoints = Array.from({ length: 250000 }, (_, i) => ['D' + i, i ? 1 : -0.5]);
+	endpoints.push(['unknown', NaN]);
+	const model = timingModel({ endpoints });
+	assert.strictEqual(model.summary.wns, -0.5);
+	assert.strictEqual(model.summary.endpoints, 250000);
+	assert.strictEqual(model.histogram.bins.reduce((sum, b) => sum + b.count, 0), 250000);
+	assert.strictEqual(slackHistogram([NaN, Infinity], 0.1), undefined);
+});
+
+test('Rust histogram matches the TypeScript fallback at boundaries and on repeated calls', () => {
+	const timing = require('../out/timing');
+	assert.strictEqual(timing.timingBackend(), 'rust-wasm');
+	const vm = require('node:vm');
+	const fallback = { exports: {} };
+	vm.runInNewContext(fs.readFileSync(path.join(ext, 'out/timing.js'), 'utf8'), fallback);
+	assert.strictEqual(fallback.exports.timingBackend(), 'typescript');
+	for (const n of [1023, 1024, 5000, 262144, 262145, 1024]) {
+		for (const data of [Array(n).fill(0.125), Array(n).fill(NaN),
+			Array.from({length:n}, (_,i) => i%67 ? ((i*7919)%10007-2000)/1000 : Infinity)]) {
+			assert.strictEqual(JSON.stringify(timing.slackHistogram(data, 1)), JSON.stringify(fallback.exports.slackHistogram(data, 1)));
+		}
+	}
+});

@@ -1,0 +1,35 @@
+[
+  {
+    "bits": 4,
+    "cells": 38,
+    "area": 60.382,
+    "sequential": 22.61,
+    "setup": 7.840219362,
+    "hold": 0.1145264471,
+    "synthesis": "20261224T131944-synth-ad21",
+    "route": "20261224T131945-pnr-1b29",
+    "routerViolations": 0
+  },
+  {
+    "bits": 6,
+    "cells": 58,
+    "area": 90.44,
+    "sequential": 31.654,
+    "setup": 7.815322832,
+    "hold": 0.1158868034,
+    "synthesis": "20261224T131936-synth-89d0",
+    "route": "20261224T131937-pnr-91b7",
+    "routerViolations": 0
+  },
+  {
+    "bits": 8,
+    "cells": 77,
+    "area": 120.498,
+    "sequential": 40.698,
+    "setup": 7.735033277,
+    "hold": 0.1151159201,
+    "synthesis": "20261224T131926-synth-995a",
+    "route": "20261224T131928-pnr-ed12",
+    "routerViolations": 0
+  }
+]

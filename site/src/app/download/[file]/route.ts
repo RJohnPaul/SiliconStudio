@@ -8,7 +8,7 @@ type Context = { params: Promise<{ file: string }> };
 
 export async function GET(request: Request, context: Context) {
   const { file } = await context.params;
-  if (!/^Silicon-Studio-1\.141\.3-(arm64\.dmg|Setup-x64\.exe)(\.sha256)?$/.test(file)) {
+  if (!/^Silicon-Studio-1\.141\.[34]-(arm64\.dmg|Setup-x64\.exe)(\.sha256)?$/.test(file)) {
     return new Response(null, { status: 404 });
   }
   const filename = path.join(
@@ -17,11 +17,12 @@ export async function GET(request: Request, context: Context) {
   );
   const info = await stat(filename).catch(() => undefined);
   if (!info?.isFile()) {
+    const tag = file.startsWith('Silicon-Studio-1.141.3-') ? 'v1' : 'v1.141.4';
     const base = process.env.STUDIO_RELEASE_URL;
     return Response.redirect(
       base
         ? new URL(file, base.replace(/\/?$/, '/'))
-        : `https://github.com/RJohnPaul/SiliconStudio/releases/download/v1/${file}`,
+        : `https://github.com/RJohnPaul/SiliconStudio/releases/download/${tag}/${file}`,
       307
     );
   }

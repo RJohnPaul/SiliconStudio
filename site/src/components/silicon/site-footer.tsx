@@ -6,6 +6,8 @@ const columns = [
     links: [
       { href: '#flow', label: 'The flow' },
       { href: '#screens', label: 'Screens' },
+      { href: '/research', label: 'Research' },
+      { href: '#library', label: 'Guide index' },
       { href: '#tools', label: 'Open tools' },
     ],
   },

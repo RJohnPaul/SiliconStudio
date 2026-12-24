@@ -8,6 +8,7 @@ const description =
   'A chip-design IDE on open EDA tools, with an assistant that runs locally and reads your reports.';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://silicon-studio-hazel.vercel.app'),
   title,
   description,
   icons: { icon: '/images/silicon/icon.png' },

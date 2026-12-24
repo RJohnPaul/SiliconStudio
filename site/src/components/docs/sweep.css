@@ -1,0 +1,148 @@
+.sweep {
+  background: linear-gradient(135deg, #10171c, #090c10 75%);
+  border: 1px solid #ffffff21;
+  border-radius: 20px;
+  color: #ecf3f6;
+  overflow: hidden;
+  container-type: inline-size;
+  font:
+    14px/1.5 var(--font-manrope),
+    sans-serif;
+}
+.sw-top,
+.sweep figcaption,
+.sw-info dl div,
+.sw-key,
+.sw-top div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sw-top,
+.sweep figcaption {
+  padding: 14px 4%;
+  font:
+    12px/1.5 var(--font-ibm-plex-mono),
+    monospace;
+  color: #abb8c5;
+  flex-wrap: wrap;
+}
+.sw-top {
+  border-bottom: 1px solid #ffffff16;
+}
+.sw-top span,
+.sw-label {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font:
+    12px var(--font-ibm-plex-mono),
+    monospace;
+}
+.sw-top button {
+  padding: 6px 10px;
+  cursor: pointer;
+  border-radius: 7px;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.sw-top button:hover {
+  background: #ffffff12;
+}
+.sw-top button[aria-pressed='true'] {
+  background: #214540;
+  color: #7bf9de;
+}
+.sw-body {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 5%;
+  padding: 5%;
+}
+.sw-map img {
+  width: 100%;
+  height: auto;
+  animation: flow-swap 0.24s ease-out;
+}
+.sw-label {
+  color: #acb8c7;
+}
+.sw-info strong {
+  font-size: clamp(34px, 7cqw, 62px);
+  letter-spacing: -0.055em;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.sw-track {
+  display: flex;
+  height: 9px;
+  margin: 6px 0 8px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #1c242a,
+    #1c242a 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  border-radius: 3px;
+  overflow: hidden;
+}
+.sw-track i,
+.sw-key span:before {
+  background: #61e2cc;
+  transition: width 0.28s cubic-bezier(0.2, 0.75, 0.3, 1);
+}
+.sw-track i + i,
+.sw-key span + span:before {
+  background: #9eaaff;
+}
+.sw-key {
+  font-size: 12px;
+  color: #c6d0dd;
+  margin-bottom: 18px;
+  justify-content: start;
+  gap: 16px;
+}
+.sw-key span:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.sw-info dl div {
+  border-top: 1px solid #ffffff17;
+  padding: 6px 0;
+  font-size: 13px;
+  color: #b1bec8;
+}
+.sw-info dd {
+  font-family: var(--font-ibm-plex-mono), monospace;
+  color: #fff;
+}
+.sweep figcaption {
+  border-top: 1px solid #ffffff16;
+}
+.sweep a {
+  color: #7bf9de;
+}
+@container (max-width:540px) {
+  .sw-body {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 6%;
+  }
+  .sw-map {
+    width: min(90%, 290px);
+    margin: auto;
+  }
+  .sw-top {
+    gap: 10px;
+  }
+  .sw-top button {
+    padding: 6px 8px;
+  }
+}

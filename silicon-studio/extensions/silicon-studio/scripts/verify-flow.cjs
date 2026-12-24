@@ -11,7 +11,7 @@ const load = Module._load;
 const vscode = {
 	EventEmitter: class { event() { return { dispose() {} }; } fire() {} dispose() {} },
 	workspace: { getConfiguration: () => ({ get: (key, fallback) => key === 'physical.threads' ? 2 : fallback }) },
-	env: { appName: 'Silicon Studio Setup' }, version: '1.141.3',
+	env: { appName: 'Silicon Studio Setup' }, version: '1.141.4',
 };
 Module._load = function (name, ...args) { return name === 'vscode' ? vscode : load.call(this, name, ...args); };
 const { Tools, RunStore } = require('../out/engine');
@@ -34,11 +34,22 @@ async function verify() {
 	fs.cpSync(path.join(root, 'templates', 'pwm'), dir, { recursive: true });
 	const config = path.join(dir, 'silicon.json');
 	const project = JSON.parse(fs.readFileSync(config));
+	// Optional research sweep. Keep the synthesis parameter and simulation DUT in sync.
+	if (process.env.STUDIO_PWM_BITS && !process.env.SILICON_SETUP_CHECK) {
+		const bits = Number(process.env.STUDIO_PWM_BITS);
+		assert.ok([4, 6, 8].includes(bits));
+		project.parameters.WIDTH = bits;
+		const bench = path.join(dir, 'tb', 'pwm_tb.v');
+		const text = fs.readFileSync(bench, 'utf8');
+		assert.match(text, /localparam WIDTH\s*= 4;/);
+		fs.writeFileSync(bench, text.replace(/localparam WIDTH\s*= 4;/, `localparam WIDTH = ${bits};`));
+		console.log('PWM width', bits);
+	}
 	project.physical.engine = 'builtin';
 	project.physical.platform = process.argv[2] === 'sky130hd' ? 'sky130hd' : 'nangate45';
 	project.verification = { drc: true, lvs: project.physical.platform === 'sky130hd', engine: 'klayout' };
 	fs.writeFileSync(config, JSON.stringify(project));
-	const store = new RunStore(loadProject(dir), '1.141.3');
+	const store = new RunStore(loadProject(dir), '1.141.4');
 	const flows = new Flows({ extensionPath: root, tools, output: { append() {}, appendLine() {} }, publish() {} });
 	const run = async (kind, opts) => {
 		console.log('Running', kind);

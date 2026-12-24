@@ -110,17 +110,53 @@ function clean(v: number): number {
 	return +v.toPrecision(12);
 }
 
+// One synchronous Rust instance per extension host. A chart never retains the scratch views.
+interface TimingKernel {
+	memory: { buffer: ArrayBuffer };
+	input(): number;
+	range(length: number): number;
+	maximum(): number;
+	histogram(length: number, step: number, first: number, bins: number): number;
+}
+let cachedKernel: TimingKernel | null | undefined;
+function kernel(): TimingKernel | null {
+	if (cachedKernel !== undefined) { return cachedKernel; }
+	try {
+		const bytes = require('node:fs').readFileSync(require('node:path').join(__dirname, '../resources/timing.wasm'));
+		const wasm = (globalThis as unknown as { WebAssembly: {
+			Module: new (bytes: Uint8Array) => object;
+			Instance: new (mod: object) => { exports: TimingKernel };
+		} }).WebAssembly;
+		cachedKernel = new wasm.Instance(new wasm.Module(bytes)).exports;
+	} catch { cachedKernel = null; }
+	return cachedKernel;
+}
+
+export function timingBackend(): 'rust-wasm' | 'typescript' {
+	return kernel() ? 'rust-wasm' : 'typescript';
+}
+
 /**
  * Bins endpoint slacks (ns) on nice boundaries (about `target` bins, zero always an edge), with axis ticks.
  * A bin is bad when it lies below zero, warn when it reaches below `warnNs`.
  */
 export function slackHistogram(slacks: number[], warnNs: number, target = 32): TimingHistogram | undefined {
-	const values = slacks.filter(v => isFinite(v));
-	if (!values.length) {
-		return undefined;
+	// Spreading the full report into Math.min/max exceeds V8's argument limit on large designs.
+	const rust = slacks.length >= 1024 && slacks.length <= 262144 && target === 32 ? kernel() : null;
+	let min = Infinity;
+	let max = -Infinity;
+	if (rust) {
+		new Float64Array(rust.memory.buffer, rust.input(), slacks.length).set(slacks);
+		min = rust.range(slacks.length);
+		max = rust.maximum();
+	} else {
+		for (const v of slacks) {
+			if (!Number.isFinite(v)) { continue; }
+			min = Math.min(min, v);
+			max = Math.max(max, v);
+		}
 	}
-	let min = Math.min(...values);
-	let max = Math.max(...values);
+	if (min === Infinity) { return undefined; }
 	if (max - min < 1e-9) {
 		const pad = Math.max(Math.abs(min) * 0.05, 0.005);
 		min -= pad;
@@ -134,8 +170,15 @@ export function slackHistogram(slacks: number[], warnNs: number, target = 32): T
 		const hi = clean((first + i + 1) * step);
 		return { lo, hi, count: 0, tone: hi <= 0 ? 'bad' : lo < warnNs ? 'warn' : 'ok' };
 	});
-	for (const v of values) {
-		bins[Math.min(n - 1, Math.max(0, Math.floor(v / step + 1e-9) - first))].count++;
+	if (rust && n <= 64) {
+		const offset = rust.histogram(slacks.length, step, first, n);
+		const counts = new Uint32Array(rust.memory.buffer, offset, n);
+		for (let i = 0; i < n; i++) { bins[i].count = counts[i]; }
+	} else {
+		for (const v of slacks) {
+			if (!Number.isFinite(v)) { continue; }
+			bins[Math.min(n - 1, Math.max(0, Math.floor(v / step + 1e-9) - first))].count++;
+		}
 	}
 	const lo = bins[0].lo;
 	const hi = bins[n - 1].hi;
@@ -204,7 +247,7 @@ export function timingModel(raw: RawTiming): TimingModel {
 	const clock = (raw.clocks ?? []).find(c => finite(c.period_ns) !== undefined);
 	const periodNs = finite(clock?.period_ns);
 	const slacks = (raw.endpoints ?? []).map(e => finite(e[1])).filter((v): v is number => v !== undefined);
-	const wns = finite(m.setup_ws_ns) ?? (slacks.length ? Math.min(...slacks) : undefined);
+	const wns = finite(m.setup_ws_ns) ?? (slacks.length ? slacks.reduce((low, v) => Math.min(low, v), Infinity) : undefined);
 	const fmax = periodNs !== undefined && wns !== undefined && periodNs - wns > 0 ? 1000 / (periodNs - wns) : finite(m.fmax_mhz);
 	const fanout = raw.fanout ?? {};
 	return {

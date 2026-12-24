@@ -25,6 +25,12 @@ exports.run = async () => {
 	const studio = vscode.extensions.getExtension('vscode.silicon-studio');
 	if (!studio) { throw new Error('Studio extension missing'); }
 	await studio.activate();
+	const timing = require(require('path').join(studio.extensionPath, 'out/timing.js'));
+	if (timing.timingBackend() !== 'rust-wasm') { throw new Error('Packaged Rust timing kernel unavailable'); }
+	const chart = timing.slackHistogram(Array.from({length:5000}, (_, i) => i % 2 ? -1 : 1), 0.1);
+	const failing = chart.bins.filter(b => b.tone === 'bad').reduce((n,b) => n + b.count, 0);
+	if (failing !== 2500) { throw new Error('Unexpected Rust histogram result'); }
+	console.log('Rust timing kernel passed in the editor extension host');
 	await vscode.commands.executeCommand('siliconStudio.home');
 	await vscode.commands.executeCommand('siliconStudio.simulate');
 	await vscode.commands.executeCommand('siliconStudio.synthesize');

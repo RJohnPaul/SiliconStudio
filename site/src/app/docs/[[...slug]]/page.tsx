@@ -9,6 +9,8 @@ import {
   CaretDownIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { guides, url } from '@/src/components/docs/guides';
+import { BenchChart } from '@/src/components/docs/bench-chart';
+import { Sweep } from '@/src/components/docs/sweep';
 import { Checkpoint } from '@/src/components/docs/checkpoint';
 import { Explorer } from '@/src/components/docs/explorer';
 import { models } from '@/src/components/docs/models';
@@ -96,6 +98,18 @@ export default async function Docs({ params, searchParams }: Props) {
         </div>
         <h1>{guide.title}</h1>
         <p className="intro">{guide.summary}</p>
+        {guide.slug === 'pwm-study' && <Sweep />}
+        {guide.slug === 'rust-study' && <BenchChart />}
+        {guide.group === 'Research' && (
+          <Link className="start-pathway" href="/research">
+            Research archive and datasets <ArrowRightIcon />
+          </Link>
+        )}
+        {view === 0 && (
+          <Link href="/research" className="start-pathway">
+            Read the research articles <ArrowRightIcon />
+          </Link>
+        )}
         {view === 0 && (
           <Link className="start-pathway" href="/docs/pathway">
             <PathIcon /> <span>Follow one ADD instruction from core to transistor</span>{' '}

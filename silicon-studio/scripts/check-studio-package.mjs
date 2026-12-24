@@ -21,6 +21,12 @@ const require = createRequire(join(root, 'package.json'));
 for (const name of ['netlistsvg', 'yazl']) {
 	assert(require.resolve(name).startsWith(join(root, 'node_modules')), name);
 }
+const wasm = 'resources/timing.wasm';
+assert(readFileSync(join(root, wasm)).equals(readFileSync(join(src, wasm))), 'Stale Rust kernel');
+const timing = require(join(root, 'out/timing.js'));
+assert.equal(timing.timingBackend(), 'rust-wasm');
+const chart = timing.slackHistogram(Array.from({length:5000}, (_, i) => i % 2 ? -1 : 1), 0.1);
+assert.equal(chart.bins.filter(b => b.tone === 'bad').reduce((n,b) => n+b.count, 0), 2500);
 const model = join(root, 'models/flip');
 if (readdirSync(root).includes('models')) {
 	assert.equal(statSync(join(model, 'tapeout.gguf')).size, 1107404800, 'Incomplete Tapeout 2.0 file');

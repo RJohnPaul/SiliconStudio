@@ -12,6 +12,7 @@ import { Flip } from '../components/silicon/flip';
 import { Flow } from '../components/silicon/flow';
 import { Gamify } from '../components/silicon/gamify';
 import { Get } from '../components/silicon/get';
+import { Journal, Library } from '../components/silicon/journal';
 import { Hero } from '../components/silicon/hero';
 import { Model } from '../components/silicon/model';
 import { RoutedPwm } from '../components/silicon/routed-pwm';
@@ -51,6 +52,7 @@ const Landing = () => (
     <DesignLab />
     <Flow />
     <RoutedPwm />
+    <Journal />
     <Model />
     <Training />
     <Example />
@@ -59,6 +61,7 @@ const Landing = () => (
     <Gamify />
     <Screens />
     <Tools />
+    <Library />
     <Faq />
     <Get />
   </>

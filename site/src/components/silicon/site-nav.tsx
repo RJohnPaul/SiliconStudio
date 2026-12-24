@@ -16,7 +16,7 @@ const links = [
   { href: '#gamify', label: 'Gamify' },
 
   { href: '/docs', label: 'Docs' },
-  { href: '#faq', label: 'FAQ' },
+  { href: '#research', label: 'Research' },
 ];
 
 const REPO = 'https://github.com/RJohnPaul/SiliconStudio';
