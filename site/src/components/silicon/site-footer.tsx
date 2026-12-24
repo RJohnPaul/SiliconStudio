@@ -5,6 +5,7 @@ const columns = [
     title: 'Product',
     links: [
       { href: '#flow', label: 'The flow' },
+      { href: '#pricing', label: 'License costs' },
       { href: '#screens', label: 'Screens' },
       { href: '/research', label: 'Research' },
       { href: '#library', label: 'Guide index' },

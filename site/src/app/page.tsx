@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { DesignLab } from '../components/silicon/design-lab';
 import { EvalBar } from '../components/silicon/eval-bar';
 import { Example } from '../components/silicon/example';
+import { Pricing } from '../components/silicon/pricing';
 import { Faq } from '../components/silicon/faq';
 import { Flip } from '../components/silicon/flip';
 import { Flow } from '../components/silicon/flow';
@@ -62,6 +63,7 @@ const Landing = () => (
     <Screens />
     <Tools />
     <Library />
+    <Pricing />
     <Faq />
     <Get />
   </>
