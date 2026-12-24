@@ -15,7 +15,7 @@ npm run build
 
 ## Installer downloads
 
-The Next.js server streams the two 1.141.3 installers and checksum files from `../dist`. Set `STUDIO_DIST` to use another server directory. For external storage, set `STUDIO_RELEASE_URL` to the directory containing the four assets. If neither is available, the download routes redirect to the public release index. The local artifacts are excluded from Git. Uploading them and deploying the site are separate release steps.
+The Next.js server streams the two 1.141.3 installers and checksum files from `../dist`. Set `STUDIO_DIST` to use another server directory. For external storage, set `STUDIO_RELEASE_URL` to the directory containing the four assets. If neither is available, the download routes redirect to the matching GitHub v1 release asset. The local artifacts are excluded from Git. Uploading them and deploying the site are separate release steps.
 
 The six images in `public/images/silicon/pwm` come from the Windows tool environment tested under x64 emulation. For each platform, rerun the shipped PWM example, then copy `place.png`, `cts.png` and `route.png` from the physical run’s image directory. Refresh `routed-pwm.tsx` with the corresponding route and finish metrics.
 

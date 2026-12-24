@@ -21,7 +21,7 @@ export async function GET(request: Request, context: Context) {
     return Response.redirect(
       base
         ? new URL(file, base.replace(/\/?$/, '/'))
-        : 'https://github.com/RJohnPaul/SiliconStudio/releases',
+        : `https://github.com/RJohnPaul/SiliconStudio/releases/download/v1/${file}`,
       307
     );
   }
