@@ -3,6 +3,10 @@ import { SectionHeading } from './section-heading';
 
 const faqs = [
   {
+    q: 'Which platform should I choose?',
+    a: 'Apple Silicon runs OpenROAD natively and is our benchmarked configuration. Windows x64 uses WSL 2 for the same built-in flow. First setup may require administrator approval and a restart. Windows performance has not been measured.',
+  },
+  {
     q: 'Which model does Flip use today?',
     a: 'Any chat model you have in Ollama; it picks the first one installed until you choose with Choose Flip’s Model. The app ships Tapeout: Flip tries it first, and Install Flip’s Model sets it up in one click.',
   },
@@ -11,8 +15,8 @@ const faqs = [
     a: 'Flip answers from facts the IDE has already computed, so the model needs to read a report carefully, not know everything. A small model loads fast, leaves memory for OpenROAD and answers while a run is going.',
   },
   {
-    q: 'Does anything leave my Mac?',
-    a: 'No. Flip talks only to the Ollama endpoint in your settings, which is the loopback address by default. The flow, the tools and the model all run locally.',
+    q: 'Where does Flip run?',
+    a: 'By default Flip connects to Ollama on your own computer. If you choose a remote endpoint, the attached code and reports are sent to that host.',
   },
   {
     q: 'What is it trained on?',

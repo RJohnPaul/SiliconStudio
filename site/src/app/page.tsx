@@ -4,6 +4,7 @@ import SiteNav from '../components/silicon/site-nav';
 import { Suspense } from 'react';
 import { Explorer } from '../components/docs/explorer';
 import Link from 'next/link';
+import { DesignLab } from '../components/silicon/design-lab';
 import { EvalBar } from '../components/silicon/eval-bar';
 import { Example } from '../components/silicon/example';
 import { Faq } from '../components/silicon/faq';
@@ -13,6 +14,7 @@ import { Gamify } from '../components/silicon/gamify';
 import { Get } from '../components/silicon/get';
 import { Hero } from '../components/silicon/hero';
 import { Model } from '../components/silicon/model';
+import { RoutedPwm } from '../components/silicon/routed-pwm';
 import { Screens } from '../components/silicon/screens';
 import { Tools } from '../components/silicon/tools';
 import { Training } from '../components/silicon/training';
@@ -46,7 +48,9 @@ const Landing = () => (
       </div>
       <Explorer home />
     </section>
+    <DesignLab />
     <Flow />
+    <RoutedPwm />
     <Model />
     <Training />
     <Example />

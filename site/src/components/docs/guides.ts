@@ -35,14 +35,18 @@ const coreGuides: Guide[] = [
     slug: 'install',
     group: 'Start here',
     title: 'Install Silicon Studio',
-    summary: 'Set up the desktop IDE and run your first design on an Apple Silicon Mac.',
+    summary: 'Run your first design on Apple Silicon or Windows x64.',
     topics: [
       {
-        title: 'Install the app',
+        title: 'Windows x64',
+        body: 'Run the Setup EXE on Windows 11 x64 with hardware virtualization enabled. Allow WSL 2 setup and restart if requested. Setup imports the bundled tools, runs a PWM design through GDSII and logs the result. Work on a local drive. Set Up Tools retries the checks.',
+      },
+      {
+        title: 'Install on Mac',
         body: 'Use Download to open the release section. Choose the Silicon Studio arm64 DMG, open it and drag the app into Applications. If macOS blocks the launch, verify the release source before using the macOS Privacy & Security controls to open it.',
       },
       {
-        title: 'Set up the toolchain',
+        title: 'Set up the Mac toolchain',
         body: 'Open Silicon Studio and choose Set Up Tools. The installer uses Homebrew for tools including Icarus Verilog, Verilator, Yosys and KLayout. OpenROAD and a WebAssembly build of Yosys ship with the app. Check the tool status on Home before starting a run.',
       },
       {
@@ -199,7 +203,7 @@ const coreGuides: Guide[] = [
     topics: [
       {
         title: 'Connect Ollama',
-        body: 'Start Ollama on your Mac and run Install Flip’s Model for Tapeout. Alternatively pull a compatible model in Terminal and choose it in Flip. Keep the endpoint on localhost for on-device inference.',
+        body: 'Start Ollama on your computer and run Install Flip’s Model for Tapeout. Alternatively pull a compatible model in Terminal and choose it in Flip. Keep the endpoint on localhost for on-device inference.',
         code: 'ollama pull qwen3:4b-instruct',
       },
       {

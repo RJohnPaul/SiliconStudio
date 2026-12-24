@@ -77,7 +77,7 @@
 		if (a.model && !models.includes(a.model) && !models.includes(`${a.model}:latest`)) {
 			return { mood: 'worried', tone: 'warn', title: 'Model not installed', detail: `${a.model} is not in Ollama. Pick another model or pull it.`, actions: ['model', 'retry'], models };
 		}
-		return { mood: 'idle', tone: 'ok', title: 'Flip is online', detail: `${models.length} chat model${models.length === 1 ? '' : 's'} · ${a.model || 'automatic choice'}${remote(a.endpoint) ? ` · on ${remote(a.endpoint)}, not this Mac` : ''}`, actions: ['model', 'ask'], models, model: a.model || '' };
+		return { mood: 'idle', tone: 'ok', title: 'Flip is online', detail: `${models.length} chat model${models.length === 1 ? '' : 's'} · ${a.model || 'automatic choice'}${remote(a.endpoint) ? ` · on ${remote(a.endpoint)}, not this computer` : ''}`, actions: ['model', 'ask'], models, model: a.model || '' };
 	};
 
 	const splitPath = p => {
@@ -184,7 +184,7 @@
 			return s.tone === 'off' ? 'I\'m switched off. Turn me on in Settings whenever you like.' : 'Zzz… Start Ollama and I\'ll wake right up.';
 		}
 		const tips = [
-			'Hi, I\'m Flip! I run on this Mac, so your RTL never leaves it.',
+			'Hi, I\'m Flip! I run on this computer, so your RTL never leaves it.',
 			`Select some Verilog and press ${mod}L. I get the file and line numbers too.`,
 			'Negative slack? Ask me to walk you through the critical path.',
 			`${mod}I rewrites a selection in place: try "add a synchronous reset".`,
@@ -253,10 +253,15 @@
 	const card = (cls, title, right, ...body) => h('section', { class: `hm-card ${cls}` },
 		h('div', { class: 'hm-card-head' }, h('h2', null, title), right || null), ...body);
 
+	const diagram = d => () => art(`<svg class="hm-art" viewBox="0 0 120 72" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>`);
 	const templates = () => card('hm-templates', 'Start from an Example', null,
 		h('div', { class: 'hm-tpl-grid' },
 			[['johnson', 'Johnson Counter', '4-bit twisted-ring counter with a golden-output testbench, SDC and Nangate45 place and route.', johnsonArt, ['1 module', 'Golden sim', 'P&R']],
-				['pwm', 'PWM Generator', 'Multi-file design with a self-checking testbench, SDC and three floorplan scenarios.', pwmArt, ['3 modules', 'Self-checking', 'Floorplans']]]
+				['pwm', 'PWM Generator', 'Multi-file design with a self-checking testbench, SDC and three floorplan scenarios.', pwmArt, ['3 modules', 'Self-checking', 'Floorplans']],
+				['fifo', 'Synchronous FIFO', 'Buffer a stream and test what happens when the queue fills or drains.', diagram('M16 18h88v36H16z M38 18v36 M60 18v36 M82 18v36'), ['4 entries', '2–32 bits']],
+				['alu', 'Registered ALU', 'Exercise carry, borrow, XOR and unsigned comparison at the clock edge.', diagram('M22 12h24l14 14 14-14h24L82 58H38z'), ['4 operations', '2–32 bits']],
+				['arbiter', 'Priority Arbiter', 'Resolve competing requests and check which lane wins each cycle.', diagram('M8 12h30l40 24h34 M8 36h70 M8 60h30l40-24'), ['2–32 lanes', 'Self-checking']],
+				['serializer', 'Serial Transmitter', 'Shift a word onto one wire and test a second load while busy.', diagram('M4 52h14V20h18v32h18V20h36v32h26'), ['LSB first', '2–32 bits']]]
 				.map(([id, title, text, draw, tags]) => h('button', { class: 'hm-tpl', onclick: () => run('siliconStudio.newProject', { template: id }), 'aria-label': `New project from the ${title} example` },
 					h('span', { class: 'hm-tpl-art' }, draw()),
 					h('span', { class: 'hm-tpl-body' },
@@ -312,7 +317,7 @@
 				: h('div', { class: 'hm-sc' }, h('span', null, s.label), keys(s.keys))))));
 
 	const footer = () => h('footer', { class: 'hm-foot' },
-		h('span', null, ic('lock'), 'Everything runs on this Mac: open-source EDA tools and a local model. No cloud, no telemetry from your design.'),
+		h('span', null, ic('lock'), 'Everything runs on this computer: open-source EDA tools and a local model. No cloud, no telemetry from your design.'),
 		h('button', { class: 'hm-link', onclick: () => run('workbench.action.selectTheme') }, ic('symbol-color'), 'Theme…'));
 
 	// ---- render -------------------------------------------------------------------------------------------------

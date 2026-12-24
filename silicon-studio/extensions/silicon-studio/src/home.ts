@@ -8,6 +8,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { designs } from './designs';
 import { CONFIG_FILE } from './project';
 import { page } from './panels';
 import type { StudioServices } from './services';
@@ -18,7 +19,7 @@ const OLLAMA_DOWNLOAD = 'https://ollama.com/download';
 const COMMANDS: Record<string, (args: unknown) => unknown[] | undefined> = {
 	'siliconStudio.newProject': args => {
 		const t = (args as { template?: unknown } | undefined)?.template;
-		return t === undefined ? [] : t === 'johnson' || t === 'pwm' ? [{ template: t }] : undefined;
+		return t === undefined ? [] : t === 'johnson' || t === 'pwm' || designs.some(d => d.id === t) ? [{ template: t }] : undefined;
 	},
 	'workbench.action.files.openFolder': () => [],
 	'workbench.action.openRecent': () => [],

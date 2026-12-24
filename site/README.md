@@ -13,11 +13,11 @@ npm run build
 - `public/images/silicon/`: real screenshots of Silicon Studio, the app icon and the Flip mascot.
 - Numbers on the page come from `silicon-studio/SILICON_STUDIO.md` (measured on an M2 Max).
 
-## TODO
+## Installer downloads
 
-- When `silicon-flip` ships (see `silicon-studio/extensions/silicon-studio/flip-model/README.md`), replace
-  the "still in training" note in `flip.tsx` with its measured results against qwen3:4b-instruct.
-- Add a download link once there is a published DMG.
+The Next.js server streams the two 1.141.3 installers and checksum files from `../dist`. Set `STUDIO_DIST` to use another server directory. For external storage, set `STUDIO_RELEASE_URL` to the directory containing the four assets. If neither is available, the download routes redirect to the public release index. The local artifacts are excluded from Git. Uploading them and deploying the site are separate release steps.
+
+The six images in `public/images/silicon/pwm` come from the Windows tool environment tested under x64 emulation. For each platform, rerun the shipped PWM example, then copy `place.png`, `cts.png` and `route.png` from the physical run’s image directory. Refresh `routed-pwm.tsx` with the corresponding route and finish metrics.
 
 ## Documentation and labs
 

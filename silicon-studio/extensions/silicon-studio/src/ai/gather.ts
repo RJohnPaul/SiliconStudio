@@ -189,6 +189,10 @@ export function runAttachment(store: RunStore, run: RunRecord): string {
 	} catch {
 		// no tool messages
 	}
+	if (run.kind === 'pnr' && run.metrics) {
+		const { platform, scenario, floorplan, stages } = run.metrics;
+		lines.push('Physical run metrics (missing values are unknown): ' + JSON.stringify({ platform, scenario, floorplan, stages }).slice(0, 4000));
+	}
 	if (run.kind === 'synth' && run.metrics) {
 		const mapped = (run.metrics.mapped ?? run.metrics.generic) as { cellsByType?: Record<string, number> } | undefined;
 		const cells = Object.entries(mapped?.cellsByType ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 15);

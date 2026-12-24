@@ -392,7 +392,7 @@
 	const sleepingCard = () => {
 		const st = S.ai.state;
 		if (st === 'disabled') {
-			return h('section.fl-card', null, h('h2', null, 'Flip is turned off'), h('p', null, 'Turn Flip on to chat about your design. It runs entirely on this Mac.'),
+			return h('section.fl-card', null, h('h2', null, 'Flip is turned off'), h('p', null, 'Turn Flip on to chat about your design. It runs entirely on this computer.'),
 				h('div.fl-card-actions', null, h('button.fl-btn', { type: 'button', 'data-msg': 'enable' }, ic('debug-start'), 'Turn On Flip'), h('button.fl-btn.fl-secondary', { type: 'button', 'data-msg': 'settings' }, ic('settings-gear'), 'Settings')));
 		}
 		if (st === 'nomodel') {
@@ -413,7 +413,7 @@
 	const emptyState = () => h('section.fl-empty', null,
 		h('div.fl-hero', { html: Flip.svg({ mood: 'idle', size: 92, title: 'Flip' }) }),
 		offline() ? null : h('h1', null, 'Hi, I\'m Flip'),
-		offline() ? null : h('p.fl-lede', null, S.ai.remote ? `I run through Ollama on ${S.ai.remote}, not on this Mac. I know your project, your runs and your Verilog.` : 'I run on this Mac through Ollama. I know your project, your runs and your Verilog.'),
+		offline() ? null : h('p.fl-lede', null, S.ai.remote ? `I run through Ollama on ${S.ai.remote}, not on this computer. I know your project, your runs and your Verilog.` : 'I run on this computer through Ollama. I know your project, your runs and your Verilog.'),
 		offline() ? null : h('div.fl-suggest', null, suggestions(S.project).map(s => h('button.fl-suggestion', { type: 'button', 'data-prompt': s.prompt, 'data-title': s.label }, ic(s.icon), h('span', null, s.label), ic('arrow-right')))),
 		offline() ? null : h('div.fl-cmds', null, (S.commands || []).filter(c => c.name !== 'help').map(c => h('button.fl-cmd', { type: 'button', title: c.description, 'data-fill': '/' + c.name + ' ' }, '/' + c.name))));
 

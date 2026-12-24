@@ -8,6 +8,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { designReference } from '../designs';
+import { parseModules } from '../newProject';
 import { page } from '../panels';
 import type { StudioServices } from '../services';
 import { charBudget, fitHistory, formatProject } from './context';
@@ -371,20 +373,37 @@ export function registerAssistant(services: StudioServices): void {
 				if (selection) {
 					useSelectionTarget();
 				}
-			} else if (name === 'tb' || name === 'assert' || name === 'sdc') {
+			} else if (name === 'review' || name === 'testplan' || name === 'tb' || name === 'assert' || name === 'sdc') {
 				const word = /^([A-Za-z_][\w$]*)\b\s*/.exec(rest);
 				const edModule = ed && /verilog/.test(ed.document.languageId) ? firstModule(ed.document.getText()) : undefined;
-				const candidates = [word?.[1], name === 'assert' ? edModule : undefined, store?.project.config.top, edModule].filter((m): m is string => !!m);
+				const candidates = [word?.[1], name === 'assert' || name === 'review' || name === 'testplan' ? edModule : undefined, store?.project.config.top, edModule].filter((m): m is string => !!m);
 				for (const c of candidates) {
 					const src = moduleSource(store, c);
 					if (src) {
 						module = c;
+						if (name === 'review' || name === 'testplan') {
+							const reference = designReference(src.text, c, name);
+							if (reference && (!rest || rest.trim() === c)) {
+								answerLocally(display, [vscode.workspace.asRelativePath(src.file)], reference);
+								return;
+							}
+							if (reference) { attach.push({ label: c, text: reference }); }
+						}
+						const ports = parseModules(src.text).find(m => m.name === c)?.ports;
+						if (ports?.length) {
+							attach.push({ label: c, text: 'Declared ports of ' + c + ' (verify parameter ranges against source):\n' +
+								ports.map(p => [p.direction, p.range, p.name].filter(Boolean).join(' ')).join('\n').slice(0, 1600) });
+						}
 						attach.push({ label: vscode.workspace.asRelativePath(src.file), text: attachment(`Source of ${c} (${vscode.workspace.asRelativePath(src.file)})`, src.text.length > EDITOR_CHARS * 2 ? src.text.slice(0, EDITOR_CHARS * 2) : src.text, 'verilog') });
 						if (c === word?.[1]) {
 							rest = rest.slice(word[0].length);
 						}
 						break;
 					}
+				}
+				if (!module && (name === 'review' || name === 'testplan')) {
+					answerLocally(display, [], vscode.l10n.t('Open a Verilog module or specify a project module name.'));
+					return;
 				}
 				if (name === 'sdc' && store) {
 					for (const f of (store.project.config.constraints ?? [])) {

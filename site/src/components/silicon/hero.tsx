@@ -6,7 +6,7 @@ import { HeroBeam } from './hero-beam';
 
 /** Numbers measured with the bundled OpenROAD on an Apple M2 Max (SILICON_STUDIO.md). */
 const proof = [
-  { value: '~10 s', label: 'PWM template from Verilog to GDSII on nangate45' },
+  { value: '~10 s', label: 'from Verilog to GDSII' },
   { value: '0', label: 'DRC violations after routing, with equivalence proven' },
   { value: '443 MHz', label: 'signoff fmax, with +7.74 ns of slack' },
 ];
@@ -28,15 +28,15 @@ export function Hero() {
             <h1 className="text-manrope-heading-3 md:text-manrope-heading-2 lg:text-manrope-heading-1 font-medium text-white/95">
               RTL to GDSII,{' '}
               <span className="font-instrument-serif text-is-heading-3 md:text-is-heading-2 lg:text-is-heading-1 pb-1 leading-[1.1] font-normal text-white/55 italic lg:block">
-                on your Mac.
+                on Mac and Windows.
               </span>
             </h1>
           </RevealAnimation>
 
           <RevealAnimation delay={0.2}>
             <p className="text-tagline-1 mx-auto max-w-[34rem] text-white/60 lg:mx-0">
-              A chip-design IDE on open EDA tools, with a small assistant model trained on the flow
-              and running on this machine.
+              Write Verilog, inspect waveforms and route a chip in one IDE. Run natively on Apple
+              Silicon or use the bundled Linux tools through WSL 2 on Windows.
             </p>
           </RevealAnimation>
 
@@ -72,18 +72,23 @@ export function Hero() {
           </HeroBeam>
         </RevealAnimation>
 
-        <dl className="mx-auto grid max-w-[1180px] grid-cols-1 border-t border-white/10 sm:grid-cols-3">
-          {proof.map((item, i) => (
-            <RevealAnimation key={item.value} delay={0.1 + i * 0.1}>
-              <div className="space-y-1.5 border-white/10 py-6 max-sm:border-b sm:px-6 sm:py-8 sm:not-first:border-l">
-                <dt className="font-manrope text-manrope-heading-4 font-medium text-white/92">
-                  {item.value}
-                </dt>
-                <dd className="text-tagline-2 text-white/50">{item.label}</dd>
-              </div>
-            </RevealAnimation>
-          ))}
-        </dl>
+        <div className="mx-auto max-w-[1180px]">
+          <p className="font-ibm-plex-mono text-accent mb-4 text-xs tracking-widest uppercase">
+            Measured on Apple M2 Max · PWM · Nangate45
+          </p>
+          <dl className="mx-auto grid max-w-[1180px] grid-cols-1 border-t border-white/10 sm:grid-cols-3">
+            {proof.map((item, i) => (
+              <RevealAnimation key={item.value} delay={0.1 + i * 0.1}>
+                <div className="space-y-1.5 border-white/10 py-6 max-sm:border-b sm:px-6 sm:py-8 sm:not-first:border-l">
+                  <dt className="font-manrope text-manrope-heading-4 font-medium text-white/92">
+                    {item.value}
+                  </dt>
+                  <dd className="text-tagline-2 text-white/50">{item.label}</dd>
+                </div>
+              </RevealAnimation>
+            ))}
+          </dl>
+        </div>
       </div>
     </section>
   );

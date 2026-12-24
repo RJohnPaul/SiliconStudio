@@ -46,7 +46,7 @@ export function Tools() {
             <RevealAnimation delay={0.3}>
               <p className="text-tagline-2 text-white/55">
                 Each step calls a real open-source engine and keeps its log, so you can rerun any of
-                it from a terminal.
+                it from a terminal. Windows uses KLayout for verification. Magic and Netgen are optional macOS tools.
               </p>
             </RevealAnimation>
           </div>

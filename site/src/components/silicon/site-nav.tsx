@@ -10,10 +10,11 @@ import { cn } from '@/src/utils/cn';
 
 const links = [
   { href: '#explore', label: '3D Lab' },
+  { href: '#examples', label: 'Examples' },
   { href: '#flow', label: 'Flow' },
   { href: '#flip', label: 'Flip' },
   { href: '#gamify', label: 'Gamify' },
-  { href: '#model', label: 'Model' },
+
   { href: '/docs', label: 'Docs' },
   { href: '#faq', label: 'FAQ' },
 ];

@@ -14,7 +14,7 @@ const context = [
   'The latest runs and their reports',
 ];
 
-const commands = ['/explain', '/fix', '/tb', '/assert', '/sdc', '/timing', '/lint', '/synth'];
+const commands = ['/review', '/testplan', '/explain', '/fix', '/tb', '/assert', '/sdc', '/timing', '/lint', '/synth'];
 
 export function Flip() {
   const prompt = useRef<HTMLParagraphElement>(null);
@@ -27,8 +27,8 @@ export function Flip() {
           <SectionHeading
             align="left"
             title="Flip reads the report"
-            accent="instead of guessing."
-            text="Flip lives in the side bar and talks to Ollama on this Mac, so your RTL never leaves it. Every question carries the facts from your project."
+            accent="alongside your RTL."
+            text="Ask Flip about congestion or wire length to bring in the latest physical run. Use /review and /testplan for worked examples on the four new designs. Edited RTL goes to your configured Ollama model."
           />
           <RevealAnimation delay={0.4}>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">

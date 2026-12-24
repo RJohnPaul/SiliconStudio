@@ -3,9 +3,9 @@ import { ReactNode } from 'react';
 import { fontVariables } from '../utils/font';
 import './globals.css';
 
-const title = 'Silicon Studio: RTL to GDSII on your Mac';
+const title = 'Silicon Studio: RTL to GDSII on Mac and Windows';
 const description =
-  'A chip-design IDE on open EDA tools, with an assistant that runs on your Mac and reads your reports.';
+  'A chip-design IDE on open EDA tools, with an assistant that runs locally and reads your reports.';
 
 export const metadata: Metadata = {
   title,

@@ -73,7 +73,7 @@ export function pathInstruction(context: string, periodNs?: number): string | un
 	return `The attached ${check} path is VIOLATED with a slack of ${m[2]} ns. Say so with that number, say that ${where} (and give the number of logic levels), then give at most three fixes made specific to this path and chosen only from these. ${fixMenu([check as 'setup' | 'hold'], relax)} ${NO_EXCEPTIONS} ${tail}`;
 }
 
-export const SYSTEM = `You are Flip, the on-device AI assistant inside Silicon Studio, an IDE for digital chip design. You run locally on the user's Mac through Ollama; nothing leaves the computer.
+export const SYSTEM = `You are Flip, the on-device AI assistant inside Silicon Studio, an IDE for digital chip design. You use Ollama on the configured host.
 You help with Verilog and SystemVerilog RTL and testbenches, SDC timing constraints, Yosys/ABC synthesis, OpenSTA static timing, OpenROAD place and route, DRC/LVS signoff and Yosys formal verification.
 Rules:
 - Be concise and concrete. Lead with the answer; skip filler and disclaimers.
@@ -94,6 +94,8 @@ export interface SlashCommand {
 export const SLASH: readonly SlashCommand[] = [
 	{ name: 'explain', hint: '', description: 'Explain the selection or the file' },
 	{ name: 'fix', hint: '', description: "Fix the active file's problems" },
+	{ name: 'review', hint: '[module]', description: 'Review RTL for bugs and suggest focused tests' },
+	{ name: 'testplan', hint: '[module]', description: 'Plan boundary cases and expected outputs' },
 	{ name: 'tb', hint: '[module]', description: 'Write a self-checking testbench' },
 	{ name: 'assert', hint: '[module]', description: 'Add formal properties Yosys can prove' },
 	{ name: 'sdc', hint: '', description: 'Write or review SDC constraints' },
@@ -120,6 +122,10 @@ export function slashInstruction(name: string, rest: string, facts: { module?: s
 			return `Explain what this ${facts.selection ? 'selected code' : 'file'} does, for a chip designer: its function, the hardware it infers (registers, muxes, FSMs, clock/reset behaviour) and anything risky (latches, multiple drivers, width mismatches, CDC).${more}`;
 		case 'fix':
 			return `Fix the problems in ${facts.file ?? 'this file'} listed below. Answer with one short sentence per problem, then the corrected code as one complete fenced block that can replace the file.${more}`;
+		case 'review':
+			return `Review ${mod} for functional RTL bugs. Check reset priority, truncation, signedness, simultaneous requests and cycle latency. For each supported finding quote the exact expression, give a triggering input sequence and a minimal correction. Separate specification questions from confirmed bugs. Do not invent requirements or claim to have run tools.${more}`;
+		case 'testplan':
+			return `Design a verification plan for ${mod}. Give a compact table with scenario, stimulus by cycle, expected observable output and failure condition. Use only actual ports. Cover boundaries, simultaneous events and reset if present. Derive expected values from the RTL and flag ambiguous requirements. These are proposed tests, never claim they passed.${more}`;
 		case 'tb':
 			return `Write a self-checking testbench for ${mod} (source below), for Icarus Verilog with -g2012. Requirements: a module named ${facts.module ? `${facts.module}_tb` : '<module>_tb'}; generate the clock and reset; drive meaningful stimulus; compute the expected values and compare every cycle; print "PASS" or "FAIL: <what>" lines with $display; $dumpfile("${facts.module ?? 'dump'}.vcd") and $dumpvars(0, ...); end with $finish. Answer with one fenced verilog block and a one-line note on what it checks.${more}`;
 		case 'assert':
@@ -154,7 +160,7 @@ Answer with the fenced verilog block to paste just before endmodule, then one li
 
 export function helpText(): string {
 	return [
-		"I'm **Flip**, the AI that lives in Silicon Studio. I run on this Mac through Ollama, and I know your project, your runs and your Verilog.",
+		"I'm **Flip**, the AI that lives in Silicon Studio. I run on this computer through Ollama, and I know your project, your runs and your Verilog.",
 		'',
 		...SLASH.filter(c => c.name !== 'help').map(c => `- \`/${c.name}${c.hint ? ` ${c.hint}` : ''}\` — ${c.description}`),
 		'',

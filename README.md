@@ -4,7 +4,7 @@
 
 # Silicon Studio
 
-### RTL to GDSII, *on your Mac.*
+### RTL design on macOS and Windows
 
 **A chip-design IDE built on VS Code and the open EDA stack.**<br />
 Write Verilog, simulate it, prove it, synthesize it, place and route it, and walk away with a GDSII layout,<br />
@@ -38,7 +38,7 @@ with **Flip**, a small AI assistant that runs on your machine and reads your rep
 
 Chip-design tools are usually expensive, Linux-only and spread across a dozen terminals. Silicon Studio puts the whole
 open-source flow (**Yosys, OpenROAD, OpenSTA, KLayout, Icarus Verilog, Verilator, Magic, Netgen**) behind one editor
-and one project file, on a Mac, and snapshots every run so you can reproduce it.
+and one project file, and snapshots every run so you can reproduce it.
 
 <table>
   <tr>
@@ -82,6 +82,9 @@ and one project file, on a Mac, and snapshots every run so you can reproduce it.
 
 ## Download
 
+For the local 1.141.3 builds, see the [installer and example guide](docs/desktop-setup.md). The Windows x64 preview bundles an RTL-to-GDSII toolchain for WSL 2 and verifies a PWM design during setup. Apple Silicon is the native performance reference. The links below point to the older published Mac release.
+
+
 | | App | What it is | Get it |
 | :-: | --- | --- | --- |
 | <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/icon.png" width="36" /> | **Silicon Studio** | The full IDE: Verilog to GDSII on open EDA tools, with Flip | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/latest/download/Silicon-Studio-1.141.1-arm64.dmg) |
@@ -101,6 +104,8 @@ Both apps install side by side and share the tools in `~/.silicon-studio/tools`.
 <br />
 
 ## Quick start
+
+For Windows, follow the [Windows installer instructions](docs/desktop-setup.md#windows-x64). The following steps cover the Mac release.
 
 1. **Install:** open the DMG and drag the app onto **Applications**, then run the `xattr` line above.
 2. **Set up tools:** launch the app and click **Set Up Tools…**. It installs Yosys, Icarus Verilog, Verilator, KLayout,
@@ -205,7 +210,7 @@ count above a module to narrow the list to that module.
 <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/silicon-studio/extensions/silicon-studio/resources/flip-mascot.svg" width="110" align="right" alt="Flip" />
 
 Flip is the little chip in the right-hand side bar, named after the flip-flop. It talks to Ollama on `127.0.0.1`, so
-nothing leaves your Mac, and it can see the active file, `silicon.json`, the Problems list and your latest runs.
+inference runs locally by default, and it can see the active file, `silicon.json`, the Problems list and your latest runs.
 
 | Shortcut / command | What it does |
 | --- | --- |
@@ -264,6 +269,7 @@ cd SiliconStudio/silicon-studio
 ./scripts/silicon-studio.sh desktop    # run the desktop app
 ./scripts/silicon-studio.sh web        # or the browser build at http://localhost:9888
 ./scripts/silicon-studio.sh dmg        # build ../dist/Silicon-Studio-<version>-arm64.dmg
+./scripts/package-windows.sh          # build Windows x64 on macOS with Docker, NSIS 3 and 7-Zip
 ```
 
 <details>
@@ -331,8 +337,7 @@ OpenSTA). No proprietary tool is involved.
 <details>
 <summary><b>Intel Macs, Linux or Windows?</b></summary>
 <br />
-The released DMGs are Apple Silicon only. The browser build (<code>silicon-studio.sh web</code>) and the underlying
-tools are cross-platform, but only macOS on Apple Silicon is tested.
+The DMGs target Apple Silicon. Windows x64 has a [preview installer](docs/desktop-setup.md#windows-x64) built with VSCodium. Linux and Intel Mac installers are unavailable.
 </details>
 
 <details>

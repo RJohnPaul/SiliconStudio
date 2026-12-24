@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { distribution, linuxTools, toolArgs } from './wsl';
 import { CONFIG_FILE, Project, ProjectConfig, RunKind, toPosix } from './project';
 
 /** klayout is the KLayout Python module (GDSII merge); klayoutApp the KLayout executable that runs DRC/LVS decks. */
@@ -20,6 +21,7 @@ export interface ToolInfo {
 	mode: 'native' | 'wasm' | 'unavailable';
 	command: string;
 	prefixArgs: string[];
+	linuxCommand?: string;
 	version: string;
 	detail: string;
 }
@@ -38,14 +40,27 @@ const COMMAND: Partial<Record<Probed, { setting: string; command: string }>> = {
 export const OPTIONAL_TOOLS: readonly ToolName[] = ['klayoutApp', 'magic', 'netgen', 'make', 'docker'];
 /** Per-user tool installs (see the "Set Up GDSII Export" command); bundled tools live in <extension>/tools. */
 export const USER_TOOLS = path.join(os.homedir(), '.silicon-studio', 'tools');
+const suite = path.join(USER_TOOLS, 'oss-cad-suite');
+const suiteBin = path.join(suite, 'bin');
+function toolEnv(command: string): NodeJS.ProcessEnv {
+	if (process.platform !== 'win32' || path.dirname(command) !== suiteBin) {
+		return process.env;
+	}
+	const env = { ...process.env };
+	const key = Object.keys(env).find(k => k.toUpperCase() === 'PATH') ?? 'Path';
+	env[key] = [suiteBin, path.join(suite, 'lib'), env[key]].join(path.delimiter);
+	env['YOSYSHQ_ROOT'] = suite + path.sep;
+	env['VERILATOR_ROOT'] = path.join(suite, 'share', 'verilator');
+	return env;
+}
 const EXTRA_PATHS = ['/opt/homebrew/bin', '/usr/local/bin', path.join(os.homedir(), 'oss-cad-suite', 'bin')];
 
 function findExecutable(name: string, extraDirs: string[] = []): string | undefined {
-	const exts = process.platform === 'win32' ? ['.exe', '.cmd', ''] : [''];
+	const exts = process.platform === 'win32' ? ['.exe'] : [''];
 	if (name.includes('/') || name.includes('\\')) {
 		return fs.existsSync(name) ? name : undefined;
 	}
-	const dirs = [...(process.env.PATH ?? '').split(path.delimiter), ...extraDirs, ...EXTRA_PATHS];
+	const dirs = [...extraDirs, ...(process.env.PATH ?? '').split(path.delimiter), ...EXTRA_PATHS].filter(d => path.isAbsolute(d));
 	for (const dir of dirs) {
 		for (const ext of exts) {
 			const candidate = path.join(dir, name + ext);
@@ -68,12 +83,12 @@ function probeVersion(command: string, ...args: string[]): Promise<string | unde
 		let child: childProcess.ChildProcess;
 		try {
 			// stdin is /dev/null: tools that read commands (netgen -batch, magic) see end of input and exit.
-			child = childProcess.spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+			child = childProcess.spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], env: toolEnv(command), windowsHide: true });
 		} catch {
 			resolve(undefined);
 			return;
 		}
-		const timer = setTimeout(() => child.kill('SIGKILL'), 15000);
+		const timer = setTimeout(() => child.kill('SIGKILL'), process.platform === 'win32' ? 45000 : 15000);
 		child.stdout?.on('data', d => out += d);
 		child.stderr?.on('data', d => out += d);
 		child.on('error', () => undefined);
@@ -108,7 +123,9 @@ export class Tools {
 		const bundled = [path.join(this.extensionPath, 'tools', 'bin'), path.join(USER_TOOLS, 'bin')];
 		await Promise.all(names.map(async name => {
 			const configured = config.get<string>(`tools.${COMMAND[name]?.setting ?? `${name}Path`}`) || (COMMAND[name]?.command ?? name);
-			const exe = findExecutable(configured, bundled);
+			const managed = process.platform === 'win32' && ['iverilog', 'vvp', 'yosys', 'verilator'].includes(name);
+			const exe = findExecutable(configured, managed ? [suiteBin, ...bundled] : bundled)
+				?? (managed && configured === 'verilator' ? findExecutable('verilator_bin', [suiteBin]) : undefined);
 			const version = exe ? await probeVersion(exe, ...VERSION_ARGS[name]) : undefined;
 			result[name] = exe && version
 				? { name, mode: 'native', command: exe, prefixArgs: [], version, detail: exe }
@@ -117,6 +134,23 @@ export class Tools {
 
 		result.klayout = await this.klayoutPython(config.get<string>('tools.klayoutPython') || '');
 
+		if (process.platform === 'win32' && (process.env.SILICON_SETUP_CHECK === '1' || fs.existsSync(path.join(USER_TOOLS, distribution + '.ready')))) {
+			const command = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'wsl.exe');
+			await Promise.all(Object.entries(linuxTools).map(async ([key, linuxCommand]) => {
+				const name = key as ToolName;
+				const setting = name === 'klayout' ? 'klayoutPython' : COMMAND[name]?.setting ?? name + 'Path';
+				if (config.get<string>('tools.' + setting)) { return; }
+				const tool: ToolInfo = { name, linuxCommand, command, prefixArgs: [], mode: 'native', version: '', detail: distribution + ' · ' + linuxCommand };
+				const args = name === 'klayout' ? ['-c', 'import klayout.db as db; print("KLayout DB " + db.__version__)'] : VERSION_ARGS[name];
+				const version = await probeVersion(command, ...toolArgs(tool, args));
+				if (version) {
+					tool.version = version;
+					result[name] = tool;
+				} else if (result[name].mode === 'unavailable') {
+					result[name].detail = distribution + ' probe failed. Run Set Up Tools to repair the Windows flow.';
+				}
+			}));
+		}
 		const engine = config.get<'auto' | 'native' | 'wasm'>('yosys.engine', 'auto');
 		const wasm = this.wasmYosys();
 		if (wasm && (engine === 'wasm' || (engine === 'auto' && result.yosys.mode !== 'native'))) {
@@ -129,7 +163,10 @@ export class Tools {
 
 	/** KLayout's layout engine as a Python module (used for the DEF + cell GDS merge); the desktop app is not needed. */
 	private async klayoutPython(configured: string): Promise<ToolInfo> {
-		const candidates = [configured, path.join(this.extensionPath, 'tools', 'pyenv', 'bin', 'python3'), path.join(USER_TOOLS, 'pyenv', 'bin', 'python3'), 'python3', '/opt/homebrew/bin/python3', '/usr/bin/python3']
+		if (!configured && process.platform === 'win32' && (process.env.SILICON_SETUP_CHECK === '1' || fs.existsSync(path.join(USER_TOOLS, distribution + '.ready')))) {
+			return { name: 'klayout', mode: 'unavailable', command: '', prefixArgs: [], version: '', detail: 'Checking WSL KLayout' };
+		}
+		const candidates = [configured, ...(process.platform === 'win32' ? [path.join(USER_TOOLS, 'pyenv', 'Scripts', 'python.exe')] : []), path.join(this.extensionPath, 'tools', 'pyenv', 'bin', 'python3'), path.join(USER_TOOLS, 'pyenv', 'bin', 'python3'), 'python3', '/opt/homebrew/bin/python3', '/usr/bin/python3']
 			.filter(Boolean)
 			.map(c => findExecutable(c))
 			.filter((c): c is string => !!c);
@@ -175,7 +212,7 @@ const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 export function exec(tool: ToolInfo, args: string[], opts: { cwd: string; timeoutMs: number; token?: vscode.CancellationToken; onData?: (text: string) => void; env?: Record<string, string> }): Promise<ExecResult> {
 	const started = Date.now();
 	return new Promise(resolve => {
-		const env = { ...process.env, ...opts.env };
+		const env = { ...toolEnv(tool.command), ...opts.env };
 		if (tool.mode === 'wasm') {
 			env.ELECTRON_RUN_AS_NODE = '1';
 		}
@@ -184,7 +221,7 @@ export function exec(tool: ToolInfo, args: string[], opts: { cwd: string; timeou
 		let cancelled = false;
 		let child: childProcess.ChildProcess;
 		try {
-			child = childProcess.spawn(tool.command, [...tool.prefixArgs, ...args], { cwd: opts.cwd, env, windowsHide: true });
+			child = childProcess.spawn(tool.command, toolArgs(tool, args, opts.cwd, opts.env), { cwd: opts.cwd, env, windowsHide: true });
 		} catch (e) {
 			resolve({ exitCode: null, output: '', timedOut, cancelled, durationMs: 0, spawnError: e.message });
 			return;

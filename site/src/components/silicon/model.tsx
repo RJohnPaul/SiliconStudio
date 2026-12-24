@@ -26,8 +26,8 @@ export function Model() {
         <SectionHeading
           badge="Tapeout · 1.7B"
           title="A model that knows the flow,"
-          accent="small enough for your Mac."
-          text="Tapeout is Flip’s own model, built on the Qwen3-1.7B architecture and tuned for chip design: it answers from Silicon Studio’s reports, writes RTL from a spec and instantiation templates, and runs offline through Ollama on Apple Silicon."
+          accent="small enough to run locally."
+          text="Tapeout is Flip’s own model, built on the Qwen3-1.7B architecture and tuned for chip design: it answers from Silicon Studio’s reports, writes RTL from a spec and instantiation templates, and runs offline through Ollama on Mac and Windows."
         />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-12 lg:gap-8">

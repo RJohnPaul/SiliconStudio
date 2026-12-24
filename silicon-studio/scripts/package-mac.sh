@@ -13,6 +13,11 @@ dmg=$2
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ENT="$ROOT/build/azure-pipelines/darwin"
 identity=${SIGN_IDENTITY:--}
+node "$ROOT/scripts/check-studio-package.mjs" "$app/Contents/Resources/app/extensions/silicon-studio"
+final=$dmg
+work=$(mktemp -d "$(dirname "$final")/.package.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+dmg="$work/$(basename "$final")"
 
 # Extended attributes (Finder info, quarantine, provenance) break code signatures.
 xattr -cr "$app"
@@ -59,7 +64,8 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
 	xcrun stapler staple "$app"
 fi
 
-stage=$(mktemp -d)
+stage="$work/stage"
+mkdir "$stage"
 readme=
 if [[ "$identity" == "-" ]]; then
 	readme="$stage/Read Me First.txt"
@@ -88,10 +94,10 @@ Silicon Studio — first launch on this Mac
    sky130 PDK and OpenROAD-flow-scripts. It needs Homebrew (https://brew.sh).
    OpenROAD and a WebAssembly Yosys are already inside the app.
 
-Requires a Mac with Apple silicon (M1 or later) and macOS 12 or newer.
+Requires a Mac with Apple silicon (M1 or later) and macOS 14 or newer.
 EOF
 fi
-rm -f "$dmg"
+
 # Styled window (background, icon layout, drag to Applications) via dmgbuild, the tool VS Code's own DMG build uses.
 DMGBUILD="$ROOT/../.tools/dmgbuild/bin/dmgbuild"
 if [[ ! -x "$DMGBUILD" ]]; then
@@ -110,4 +116,8 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
 	notarize "$dmg"
 	xcrun stapler staple "$dmg"
 fi
+hdiutil verify "$dmg"
+mv -f "$dmg" "$final"
+dmg=$final
+(cd "$(dirname "$final")" && shasum -a 256 "$(basename "$final")" > "$(basename "$final").sha256")
 echo "wrote $dmg (signature: $([[ "$identity" == "-" ]] && echo ad-hoc || echo "$identity")${NOTARY_PROFILE:+, notarized})"

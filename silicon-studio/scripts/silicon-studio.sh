@@ -57,6 +57,7 @@ case "${1:-}" in
 	dmg)
 		arch=$(node -p process.arch)
 		version=$(node -p "require('./package.json').version")
+		node_modules/.bin/tsc -p extensions/silicon-studio
 		npm run gulp "vscode-darwin-$arch-min"
 		app="$ROOT/../VSCode-darwin-$arch/Silicon Studio.app"
 		# Bundle OpenROAD (a self-contained binary) so place and route works out of the box.

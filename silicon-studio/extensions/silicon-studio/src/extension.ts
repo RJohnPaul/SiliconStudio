@@ -10,12 +10,14 @@ import { registerAssistant } from './ai/assistant';
 import { exportBundle } from './bundle';
 import { Cockpit } from './cockpit';
 import type { CockpitTab, ShellKind } from './cockpitProtocol';
+import { toolArgs, toolPath } from './wsl';
+import { createDesign, designs } from './designs';
 import { ToolMessage } from './diagnostics';
 import { OPTIONAL_TOOLS, RunContext, RunRecord, RunStore, ToolInfo, ToolName, Tools, USER_TOOLS } from './engine';
 import { Flows, NETLIST_INPUT, orfsSetup, physicalDigest, PNR_CHECKPOINT, PNR_DIR, PNR_STAGES, PnrOptions, PnrStage, UserError } from './flows';
 import { registerHome } from './home';
 import { createProject, parseModules } from './newProject';
-import { loadPlatform } from './physicalSynth';
+import { listPlatforms, loadPlatform } from './physicalSynth';
 import { Panels } from './panels';
 import { CONFIG_FILE, declaredModules, loadProject, Project, RunKind, scaffoldProject, validateProject } from './project';
 import type { StudioServices } from './services';
@@ -468,14 +470,16 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 	}));
 
-	command('siliconStudio.newProject', async (opts?: { template?: 'johnson' | 'pwm' }) => {
-		type Choice = vscode.QuickPickItem & { kind?: vscode.QuickPickItemKind; source?: 'files' | 'empty'; template?: typeof TEMPLATES[number] };
+	command('siliconStudio.newProject', async (opts?: { template?: string }) => {
+		type Choice = vscode.QuickPickItem & { kind?: vscode.QuickPickItemKind; source?: 'files' | 'empty'; template?: typeof TEMPLATES[number]; design?: typeof designs[number] };
 		// { template } (from Home) skips the first question.
 		const preset = TEMPLATES.find(t => t.dir === opts?.template);
-		const choice: Choice | undefined = preset ? { label: preset.label, template: preset } : await vscode.window.showQuickPick<Choice>([
+		const design = designs.find(d => d.id === opts?.template);
+		const choice: Choice | undefined = design ? { label: design.label, design } : preset ? { label: preset.label, template: preset } : await vscode.window.showQuickPick<Choice>([
 			{ label: '$(file-code) From My Verilog Files…', detail: 'Pick your .v/.sv files: top module, testbench, SDC and silicon.json are generated from the design\'s ports', source: 'files' },
 			{ label: '$(new-file) Empty Project', detail: 'Starter module, testbench, SDC and silicon.json named after your top module', source: 'empty' },
 			{ label: 'Examples', kind: vscode.QuickPickItemKind.Separator },
+			...designs.map(d => ({ label: d.label, detail: d.detail, design: d })),
 			...TEMPLATES.map(t => ({ label: `$(book) ${t.label}`, detail: t.detail, template: t })),
 		], { title: 'New Silicon Studio Project', placeHolder: 'Start from your own design or an example' });
 		if (!choice) {
@@ -533,11 +537,27 @@ export function activate(context: vscode.ExtensionContext): void {
 		const name = await vscode.window.showInputBox({
 			title: 'New Silicon Studio Project',
 			prompt: choice.template ? `Project name (the ${choice.template.label.toLowerCase()} example with RTL, testbench, constraints and silicon.json is created)` : 'Project name',
-			value: choice.template?.name ?? top ?? 'my_design',
+			value: choice.design?.id ?? choice.template?.name ?? top ?? 'my_design',
 			validateInput: v => /^[A-Za-z_][\w-]*$/.test(v) ? undefined : 'Use letters, digits, "_" or "-"',
 		});
 		if (!name) {
 			return;
+		}
+		let width = 8, period = 10, platform = 'nangate45';
+		if (choice.design) {
+			const numeric = (prompt: string, value: number, min: number, max: number) => vscode.window.showInputBox({
+				title: choice.label, prompt, value: String(value),
+				validateInput: v => /^\d+$/.test(v) && +v >= min && +v <= max ? undefined : vscode.l10n.t('Enter a whole number from {0} to {1}', min, max),
+			});
+			const bits = await numeric(choice.design.id === 'arbiter' ? vscode.l10n.t('Request lanes') : vscode.l10n.t('Data width in bits'), 8, 2, 32);
+			if (!bits) { return; }
+			const ns = await numeric(vscode.l10n.t('Clock period in ns for simulation and timing constraints'), 10, 1, 1000);
+			if (!ns) { return; }
+			const pdk = await vscode.window.showQuickPick(listPlatforms(context.extensionPath), { title: vscode.l10n.t('Target platform') });
+			if (!pdk) { return; }
+			width = +bits;
+			period = +ns;
+			platform = pdk;
 		}
 		let dir: string | undefined;
 		if (folder && !fs.existsSync(path.join(folder.uri.fsPath, CONFIG_FILE))) {
@@ -562,7 +582,9 @@ export function activate(context: vscode.ExtensionContext): void {
 			throw new UserError(`${dir} already contains a ${CONFIG_FILE}.`);
 		}
 		let open: string;
-		if (choice.template) {
+		if (choice.design) {
+			open = createDesign(dir, name, choice.design.id, width, period, platform);
+		} else if (choice.template) {
 			scaffoldProject(path.join(context.extensionPath, 'templates', choice.template.dir), dir, name);
 			open = choice.template.open;
 		} else {
@@ -994,14 +1016,44 @@ export function activate(context: vscode.ExtensionContext): void {
 		}
 		const dir = path.join(requireStore().runDir(run!.id), PNR_DIR);
 		const script = path.join(dir, `gui_${stage}.tcl`);
-		fs.writeFileSync(script, `read_db {${path.join(dir, PNR_CHECKPOINT[stage])}}\n`);
-		const child = childProcess.spawn(openroad.command, ['-gui', '-no_init', '-no_splash', script], { cwd: dir, detached: true, stdio: 'ignore' });
+		fs.writeFileSync(script, `read_db {${toolPath(openroad, path.join(dir, PNR_CHECKPOINT[stage]))}}\n`);
+		const child = childProcess.spawn(openroad.command, toolArgs(openroad, ['-gui', '-no_init', '-no_splash', script], dir, openroad.linuxCommand ? { QT_QPA_PLATFORM: 'xcb' } : {}), { cwd: dir, detached: true, stdio: 'ignore' });
 		child.unref();
 		vscode.window.setStatusBarMessage(`Opening ${PNR_LABEL[stage]} in the OpenROAD GUI…`, 5000);
 	});
 
-	/** Installs the missing engines (or everything) with scripts/setup-eda-tools.sh in a visible terminal; engines are re-detected when it ends. */
+	function runSetup(shellPath: string, shellArgs: string[]) {
+		const terminal = vscode.window.createTerminal({ name: 'Silicon Studio Setup', shellPath, shellArgs, cwd: context.extensionPath, iconPath: new vscode.ThemeIcon('tools') });
+		const listener = vscode.window.onDidCloseTerminal(async closed => {
+			if (closed !== terminal) { return; }
+			listener.dispose();
+			tools.invalidate();
+			await detectTools();
+			if (closed.exitStatus?.code === 3010) {
+				vscode.window.showInformationMessage(vscode.l10n.t('Restart Windows to finish WSL setup. Verification resumes at sign-in.'));
+			} else if (closed.exitStatus?.code === 0) {
+				vscode.window.showInformationMessage(vscode.l10n.t('Setup finished. Check Engine Status for available tools.'));
+			} else {
+				vscode.window.showWarningMessage(vscode.l10n.t('Setup stopped before completion. Check the terminal output and retry Set Up Tools.'));
+			}
+		});
+		context.subscriptions.push(listener);
+		terminal.show();
+	}
+
+	function windowsSetup(component: string) {
+		runSetup('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', path.join(context.extensionPath, 'scripts', 'setup-eda-tools.ps1'), '-Component', component]);
+	}
+
 	command('siliconStudio.setupTools', async () => {
+		if (process.platform === 'win32') {
+			const choice = await vscode.window.showQuickPick([
+				{ label: 'RTL to GDSII', detail: 'Install or verify the bundled WSL 2 tools with a complete PWM run.', id: 'Flow' },
+				{ label: 'Flip runtime', detail: 'Install Ollama and load Tapeout (2.1 GB download if needed)', id: 'Flip' },
+			], { title: vscode.l10n.t('Set Up Silicon Studio Tools') });
+			if (choice) { windowsSetup(choice.id); }
+			return;
+		}
 		const script = path.join(context.extensionPath, 'scripts', 'setup-eda-tools.sh');
 		const brew = ['/opt/homebrew/bin/brew', '/usr/local/bin/brew'].some(b => fs.existsSync(b));
 		if (!brew) {
@@ -1019,11 +1071,12 @@ export function activate(context: vscode.ExtensionContext): void {
 		const missing = new Set<string>();
 		const need = (cond: boolean, ...steps: string[]) => cond && steps.forEach(s => missing.add(s));
 		need(['yosys', 'iverilog', 'vvp', 'verilator', 'make'].some(n => t[n as ToolName].mode !== 'native'), 'brew');
-		need(t.klayout.mode !== 'native', 'pyklayout');
+		need(t.klayout.mode !== 'native', 'brew', 'pyklayout');
 		need(t.openroad.mode !== 'native', 'openroad');
 		need(t.klayoutApp.mode !== 'native', 'brew', 'klayout');
 		need(t.magic.mode !== 'native', 'brew', 'magic', 'pdk');
 		need(t.netgen.mode !== 'native', 'brew', 'netgen', 'pdk');
+		need(!fs.existsSync(path.join(USER_TOOLS, '..', 'pdks', 'sky130A')), 'brew', 'pdk');
 		need(!orfs.ok && orfs.mode === 'local', 'orfs');
 		const order = ['brew', 'pyklayout', 'openroad', 'klayout', 'magic', 'netgen', 'pdk', 'orfs'];
 		const steps = order.filter(s => missing.has(s));
@@ -1034,35 +1087,18 @@ export function activate(context: vscode.ExtensionContext): void {
 		if (!choice) {
 			return;
 		}
-		const terminal = vscode.window.createTerminal({ name: 'Silicon Studio Setup', iconPath: new vscode.ThemeIcon('tools') });
-		terminal.show();
-		// bash explicitly: the script may have lost its executable bit when the app was packaged.
-		terminal.sendText(`bash "${script}" ${choice.steps.join(' ')}`);
-		// The script touches ~/.silicon-studio/tools/.setup-stamp when it ends (also after failed steps); closing the terminal also refreshes.
-		const redetect = () => { tools.invalidate(); detectTools(); };
-		const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(USER_TOOLS), '.setup-stamp'));
-		const subs = [watcher, watcher.onDidCreate(redetect), watcher.onDidChange(redetect)];
-		subs.push(vscode.window.onDidCloseTerminal(closed => {
-			if (closed === terminal) {
-				subs.forEach(d => d.dispose());
-				redetect();
-			}
-		}));
-		context.subscriptions.push(...subs);
+		runSetup('/bin/bash', [script, ...choice.steps]);
 	});
 
 	/** Creates the per-user KLayout Python environment used for the GDSII merge, in a visible terminal. */
 	command('siliconStudio.setupKlayout', async () => {
-		const python = ['/opt/homebrew/bin/python3', '/usr/local/bin/python3', '/usr/bin/python3'].find(p => fs.existsSync(p)) ?? 'python3';
-		const venv = path.join(USER_TOOLS, 'pyenv');
-		const ok = await vscode.window.showInformationMessage(`Install the KLayout layout engine (pip package "klayout", GPL-3.0) into ${venv}? It merges routed designs with cell layouts into GDSII.`, { modal: true }, 'Install');
-		if (!ok) {
-			return;
+		const ok = await vscode.window.showInformationMessage(vscode.l10n.t('Install Python and KLayout for GDSII export?'), { modal: true }, vscode.l10n.t('Install'));
+		if (!ok) { return; }
+		if (process.platform === 'win32') {
+			windowsSetup('Flow');
+		} else {
+			runSetup('/bin/bash', [path.join(context.extensionPath, 'scripts', 'setup-eda-tools.sh'), 'pyklayout']);
 		}
-		const terminal = vscode.window.createTerminal({ name: 'Silicon Studio Setup' });
-		terminal.show();
-		terminal.sendText(`"${python}" -m venv "${venv}" && "${venv}/bin/python3" -m pip install --upgrade klayout && echo "KLayout installed - run Silicon Studio: Show Engine Status to confirm."`);
-		tools.invalidate();
 	});
 
 	// ---- Synopsys-style shells (DC / ICC2 / PrimeTime) ------------------------------------------
@@ -1084,20 +1120,17 @@ export function activate(context: vscode.ExtensionContext): void {
 			}
 		}
 		const shellScript = path.join(context.extensionPath, 'shells', SHELLS[kind].script);
-		return {
-			command: tool.command,
-			args: kind === 'dc' ? ['-q', '-c', shellScript] : ['-no_init', '-no_splash', shellScript],
-			cwd: store?.project.root,
-			prompt: SHELLS[kind].prompt,
-			env: {
-				SILICON_PLATFORM_TCL: platformTcl,
-				SILICON_OPENROAD: t?.openroad.mode === 'native' ? t.openroad.command : '',
-				SILICON_PYTHON: t?.klayout.mode === 'native' ? t.klayout.command : '',
-				SILICON_FLOW_DIR: path.join(context.extensionPath, 'flow'),
-				SILICON_INTERACTIVE: '1',
-				SILICON_SCRIPT: script ?? '',
-			},
+		const cwd = store?.project.root;
+		const env = {
+			SILICON_PLATFORM_TCL: platformTcl,
+			SILICON_OPENROAD: t?.openroad.mode === 'native' ? t.openroad.linuxCommand ?? t.openroad.command : '',
+			SILICON_PYTHON: t?.klayout.mode === 'native' ? t.klayout.linuxCommand ?? t.klayout.command : '',
+			SILICON_FLOW_DIR: path.join(context.extensionPath, 'flow'),
+			SILICON_INTERACTIVE: '1',
+			SILICON_SCRIPT: script ?? '',
 		};
+		const args = kind === 'dc' ? ['-q', '-c', shellScript] : ['-no_init', '-no_splash', shellScript];
+		return { command: tool.command, args: toolArgs(tool, args, cwd, env), cwd, prompt: SHELLS[kind].prompt, env };
 	}
 
 	function shellOptions(kind: ShellKind, script?: string): vscode.TerminalOptions {

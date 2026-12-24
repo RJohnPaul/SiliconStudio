@@ -4,54 +4,65 @@ import RevealAnimation from '@/src/components/animation/reveal-animation';
 import FaultyTerminal from '@/src/components/reactbits/FaultyTerminal';
 import Stepper, { Step } from '@/src/components/reactbits/Stepper';
 import { useDesktop } from '@/src/hooks/use-desktop';
-import { AppleLogoIcon, CheckIcon, CopyIcon, WarningIcon } from '@phosphor-icons/react';
+import {
+  AppleLogoIcon,
+  WindowsLogoIcon,
+  CheckIcon,
+  CopyIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import Image from 'next/image';
 import { type CSSProperties, useState } from 'react';
 import { DynamicButton } from './ui/dynamic-button';
 
-/** Built by `./scripts/silicon-studio.sh dmg` in each app and attached to the GitHub release. */
-const RELEASES = 'https://github.com/RJohnPaul/SiliconStudio/releases/download';
-
-const DMGS = [
+const platforms = [
   {
-    name: 'Silicon Studio',
-    icon: '/images/silicon/icon.png',
-    version: '1.141.2',
-    file: 'Silicon-Studio-1.141.2-arm64.dmg',
-    usp: 'Verilog to GDSII on your Mac: lint, simulate, synthesize, place and route and sign off on open EDA tools, with Flip, a local assistant that reads your reports.',
+    name: 'Mac',
+    icon: AppleLogoIcon,
+    target: 'Apple Silicon · macOS 14+',
+    file: 'Silicon-Studio-1.141.3-arm64.dmg',
+    label: 'Download for Mac',
+    note: 'OpenROAD runs natively on Apple Silicon. The PWM example reached GDSII in about 10 seconds on an M2 Max. Drag the app into Applications, then use Set Up Tools with Homebrew.',
   },
   {
-    name: 'Gamify Studio',
-    icon: '/images/silicon/gamify-icon.png',
-    version: '1.141.1',
-    file: 'Gamify-Studio-1.141.1-arm64.dmg',
-    usp: 'The same flow as a game for learning digital design: a 12-lesson campaign graded by the real tools, XP and levels, daily quests, streaks and 28 achievements.',
+    name: 'Windows',
+    icon: WindowsLogoIcon,
+    target: 'Windows 11 x64 · AVX2 · WSL 2 preview',
+    file: 'Silicon-Studio-1.141.3-Setup-x64.exe',
+    label: 'Download for Windows',
+    note: 'The Windows editor runs the built-in flow through WSL 2. Setup imports the tools and tests a PWM design through GDSII. Enable virtualization and allow a restart if requested. Flip setup downloads Ollama (2.1 GB) if missing.',
   },
 ];
 
 function Downloads() {
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      {DMGS.map((d, i) => (
-        <RevealAnimation key={d.name} delay={0.1 + i * 0.1}>
-          <div className="bg-background-5 flex h-full flex-col gap-5 rounded-[20px] border border-white/8 p-8">
+      {platforms.map(({ name, icon: Icon, file, target, note, label }, i) => (
+        <RevealAnimation key={name} delay={0.1 + i * 0.1}>
+          <div className="bg-background-5 flex h-full flex-col gap-5 rounded-[20px] border border-white/10 p-6 sm:p-8">
             <div className="flex items-center gap-4">
-              <Image src={d.icon} alt="" width={48} height={48} className="size-12 rounded-xl" />
+              <Icon size={40} weight="fill" aria-hidden className="text-accent shrink-0" />
               <div>
-                <p className="font-manrope text-tagline-1 font-medium text-white/92">{d.name}</p>
-                <p className="font-ibm-plex-mono text-tagline-4 text-white/40">
-                  v{d.version} · macOS · Apple Silicon
-                </p>
+                <h3 className="font-manrope text-xl font-medium">Silicon Studio for {name}</h3>
+                <p className="font-ibm-plex-mono mt-1 text-xs text-white/60">1.141.3 · {target}</p>
               </div>
             </div>
-            <p className="text-tagline-2 flex-1 text-white/60">{d.usp}</p>
-            <a
-              href={`${RELEASES}/v${d.version}/${d.file}`}
-              className="font-manrope text-tagline-2 bg-accent inline-flex w-max items-center gap-2 rounded-full px-4 py-2 font-medium text-black transition-opacity hover:opacity-85"
-            >
-              <AppleLogoIcon size={16} weight="fill" aria-hidden />
-              Download .dmg
-            </a>
+            <p className="text-tagline-2 flex-1 text-white/65">{note}</p>
+            <div className="flex flex-wrap items-center gap-5">
+              <a
+                href={`/download/${file}`}
+                className="font-manrope bg-accent rounded-full px-5 py-3 font-semibold text-black hover:brightness-110 active:scale-[.98]"
+              >
+                {label}
+              </a>
+              <a
+                href={`/download/${file}.sha256`}
+                aria-label={`SHA-256 checksum for ${name}`}
+                className="font-ibm-plex-mono text-xs text-white/65 hover:text-white"
+              >
+                SHA-256 ↗
+              </a>
+            </div>
           </div>
         </RevealAnimation>
       ))}
@@ -120,24 +131,30 @@ export function Get() {
       <div className="main-container space-y-10">
         <RevealAnimation delay={0.1}>
           <h2 className="font-manrope text-manrope-heading-4 md:text-manrope-heading-3 text-center font-medium text-white/92">
-            Two apps.{' '}
-            <span className="font-instrument-serif text-white/50 italic">Pick one, or both.</span>
+            Get Silicon Studio.{' '}
+            <span className="font-instrument-serif text-white/50 italic">
+              Choose your platform.
+            </span>
           </h2>
         </RevealAnimation>
         <Downloads />
         <p className="text-tagline-3 text-center text-white/45">
-          Ad-hoc signed: on first launch run{' '}
-          <code className="font-ibm-plex-mono text-white/70">
-            xattr -dr com.apple.quarantine &quot;/Applications/&lt;App&gt;.app&quot;
-          </code>
-          . Both install side by side and share the EDA tools.
+          The Mac build is ad-hoc signed. The unsigned Windows preview awaits native Windows
+          validation.
         </p>
+        <a
+          className="mx-auto flex w-fit items-center gap-3 text-white/75 hover:text-white"
+          href="https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.1/Gamify-Studio-1.141.1-arm64.dmg"
+        >
+          <Image src="/images/silicon/gamify-icon.png" alt="" width={32} height={32} />
+          Download Gamify Studio for Apple Silicon ↗
+        </a>
       </div>
       <div className="main-container grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
         <div className="space-y-4 lg:col-span-5">
           <RevealAnimation delay={0.1}>
             <h2 className="font-manrope text-manrope-heading-4 md:text-manrope-heading-3 font-medium text-white/92">
-              Or build it{' '}
+              Or build for Mac{' '}
               <span className="font-instrument-serif text-white/50 italic">in three steps.</span>
             </h2>
           </RevealAnimation>
@@ -156,8 +173,7 @@ export function Get() {
               >
                 Ollama
               </a>{' '}
-              and click Install Flip&apos;s Model when Tapeout is out. Until then, pull any
-              chat model, for example qwen3:4b-instruct.
+              and click Install Flip&apos;s Model to load the bundled Tapeout weights.
             </p>
           </RevealAnimation>
         </div>

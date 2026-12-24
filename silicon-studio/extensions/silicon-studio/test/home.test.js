@@ -52,7 +52,7 @@ test('Flip status for every Ollama state', () => {
 	// a bare name means :latest, as Flip itself resolves it (pickModel)
 	assert.deepStrictEqual(s({ state: 'online', endpoint, model: 'llama3.2', models: ['llama3.2:latest'] }), ['idle', 'ok', 'Flip is online', 'model,ask']);
 	// an Ollama on another machine is not on-device: say where it runs
-	assert.strictEqual(Home.flipStatus({ state: 'online', endpoint: 'http://10.0.0.7:11434', model: '', models: ['qwen3:4b-instruct'] }).detail, '1 chat model · automatic choice · on 10.0.0.7:11434, not this Mac');
+	assert.strictEqual(Home.flipStatus({ state: 'online', endpoint: 'http://10.0.0.7:11434', model: '', models: ['qwen3:4b-instruct'] }).detail, '1 chat model · automatic choice · on 10.0.0.7:11434, not this computer');
 	assert.strictEqual(Home.flipStatus({ state: 'online', endpoint: 'http://localhost:11434', model: '', models: ['qwen3:4b-instruct'] }).detail, '1 chat model · automatic choice');
 });
 

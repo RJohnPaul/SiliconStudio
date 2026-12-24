@@ -40,7 +40,7 @@ const SiteFooter = () => (
               <span className="font-manrope text-tagline-1 font-semibold text-white">Silicon Studio</span>
             </a>
             <p className="text-tagline-1 max-w-[22rem] text-white/60">
-              Verilog to GDSII on your Mac, with an assistant that reads the reports.
+              Verilog to GDSII on Mac and Windows, with an assistant that reads the reports.
             </p>
           </div>
 

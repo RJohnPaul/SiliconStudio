@@ -54,8 +54,10 @@ need_cc() {
 step_pyklayout() {
 	say 'KLayout Python module (GDSII merge of the routed design)'
 	if "$T/pyenv/bin/python3" -c 'import klayout.db' 2>/dev/null; then echo "present: $T/pyenv"; return; fi
+	brew list --versions python@3.12 >/dev/null 2>&1 || brew install python@3.12
 	"$(brewp python@3.12)/bin/python3.12" -m venv "$T/pyenv"
-	"$T/pyenv/bin/python3" -m pip install --upgrade pip klayout
+	"$T/pyenv/bin/python3" -m pip install --upgrade 'klayout==0.30.14'
+	"$T/pyenv/bin/python3" -c 'import klayout.db as db; print(db.__version__)'
 }
 
 step_openroad() {
@@ -158,7 +160,7 @@ step_orfs() {
 
 step_check() {
 	say 'Installed engines'
-	for t in yosys iverilog verilator gmake; do printf '%-10s %s\n' "$t" "$(command -v "$t" || echo MISSING)"; done
+	for t in yosys iverilog vvp verilator gmake; do printf '%-10s %s\n' "$t" "$(command -v "$t" || echo MISSING)"; done
 	for t in openroad klayout magic netgen; do printf '%-10s %s\n' "$t" "$( [[ -x "$T/bin/$t" ]] && echo "$T/bin/$t" || { [[ -x "$EXT/tools/bin/$t" ]] && echo "$EXT/tools/bin/$t (bundled)"; } || command -v "$t" || echo MISSING)"; done
 	printf '%-10s %s\n' pyklayout "$("$T/pyenv/bin/python3" -c 'import klayout.db as d; print("KLayout DB", d.__version__)' 2>/dev/null || echo MISSING)"
 	printf '%-10s %s\n' sky130A "$( [[ -d "$PDKS/sky130A" ]] && echo "$PDKS/sky130A" || echo MISSING)"
@@ -187,6 +189,14 @@ done
 step_check
 # Silicon Studio watches this file and re-detects the engines when it changes.
 date > "$T/.setup-stamp"
+for s in "${steps[@]}"; do
+	if [[ $s == brew ]]; then
+		for tool in yosys iverilog vvp; do
+			"$tool" -V >/dev/null 2>&1 || failed+=("$tool")
+		done
+		verilator --version >/dev/null || failed+=(verilator)
+	fi
+done
 if [[ ${#failed[@]} -gt 0 ]]; then
 	printf '\n\033[31mFailed steps: %s\033[0m\nBuild logs: %s/*-build.log. Fix the cause and run them again: %s %s\n' "${failed[*]}" "$SRC" "$0" "${failed[*]}" >&2
 	exit 1

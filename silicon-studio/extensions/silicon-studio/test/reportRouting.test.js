@@ -37,3 +37,12 @@ test('generic quantity questions do not request synthesis data', () => {
 	}
 	assert.deepEqual(reportsFor('How many DFF_X1 cells were mapped in synthesis?'), ['synth']);
 });
+
+test('placement and routing questions retrieve the physical run', () => {
+	for (const q of ['Where is congestion worst?', 'Did routing finish?', 'How much wirelength did we use?', 'Show me the floorplan utilization', 'What happened during placement?', 'Did CTS succeed?']) {
+		assert.deepEqual(reportsFor(q), ['pnr'], q);
+	}
+	for (const q of ['What is a floorplan?', 'How do I route my design?', 'Create a FIFO']) {
+		assert.deepEqual(reportsFor(q), [], q);
+	}
+});
