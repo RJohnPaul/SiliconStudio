@@ -20,7 +20,7 @@ const platforms = [
     name: 'Mac',
     icon: AppleLogoIcon,
     target: 'Apple Silicon · macOS 14+',
-    file: 'Silicon-Studio-1.141.4-arm64.dmg',
+    file: 'Silicon-Studio-1.141.5-arm64.dmg',
     label: 'Download for Mac',
     note: 'OpenROAD runs natively on Apple Silicon. The PWM example reached GDSII in about 10 seconds on an M2 Max. Drag the app into Applications, then use Set Up Tools with Homebrew.',
   },
@@ -28,7 +28,7 @@ const platforms = [
     name: 'Windows',
     icon: WindowsLogoIcon,
     target: 'Windows 11 x64 · AVX2 · WSL 2 preview',
-    file: 'Silicon-Studio-1.141.4-Setup-x64.exe',
+    file: 'Silicon-Studio-1.141.5-Setup-x64.exe',
     label: 'Download for Windows',
     note: 'The Windows editor runs the built-in flow through WSL 2. Setup imports the tools and tests a PWM design through GDSII. Enable virtualization and allow a restart if requested. Flip setup downloads Ollama (2.1 GB) if missing.',
   },
@@ -44,7 +44,7 @@ function Downloads() {
               <Icon size={40} weight="fill" aria-hidden className="text-accent shrink-0" />
               <div>
                 <h3 className="font-manrope text-xl font-medium">Silicon Studio for {name}</h3>
-                <p className="font-ibm-plex-mono mt-1 text-xs text-white/60">1.141.4 · {target}</p>
+                <p className="font-ibm-plex-mono mt-1 text-xs text-white/60">1.141.5 · {target}</p>
               </div>
             </div>
             <p className="text-tagline-2 flex-1 text-white/65">{note}</p>

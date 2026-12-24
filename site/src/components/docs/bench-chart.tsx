@@ -28,7 +28,7 @@ export function BenchChart() {
                   [
                     'TypeScript v1',
                     'TypeScript fallback',
-                    'Studio 1.141.4',
+                    'Studio 1.141.5',
                     'Native Rust prototype',
                   ][i]
                 }

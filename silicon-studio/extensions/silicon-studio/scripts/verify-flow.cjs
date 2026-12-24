@@ -11,7 +11,7 @@ const load = Module._load;
 const vscode = {
 	EventEmitter: class { event() { return { dispose() {} }; } fire() {} dispose() {} },
 	workspace: { getConfiguration: () => ({ get: (key, fallback) => key === 'physical.threads' ? 2 : fallback }) },
-	env: { appName: 'Silicon Studio Setup' }, version: '1.141.4',
+	env: { appName: 'Silicon Studio Setup' }, version: '1.141.5',
 };
 Module._load = function (name, ...args) { return name === 'vscode' ? vscode : load.call(this, name, ...args); };
 const { Tools, RunStore } = require('../out/engine');
@@ -49,7 +49,7 @@ async function verify() {
 	project.physical.platform = process.argv[2] === 'sky130hd' ? 'sky130hd' : 'nangate45';
 	project.verification = { drc: true, lvs: project.physical.platform === 'sky130hd', engine: 'klayout' };
 	fs.writeFileSync(config, JSON.stringify(project));
-	const store = new RunStore(loadProject(dir), '1.141.4');
+	const store = new RunStore(loadProject(dir), '1.141.5');
 	const flows = new Flows({ extensionPath: root, tools, output: { append() {}, appendLine() {} }, publish() {} });
 	const run = async (kind, opts) => {
 		console.log('Running', kind);

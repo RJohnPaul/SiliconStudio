@@ -266,7 +266,7 @@ export const manual = [
     part(
       'Verify the download',
       'Compare the first field of the release checksum with the PowerShell result. The Windows preview is unsigned. Use the release EXE on Windows 11 x64 with AVX2 and hardware virtualization enabled.',
-      'Get-FileHash .\\Silicon-Studio-1.141.4-Setup-x64.exe -Algorithm SHA256'
+      'Get-FileHash .\\Silicon-Studio-1.141.5-Setup-x64.exe -Algorithm SHA256'
     ),
     part(
       'Check the WSL environment',
@@ -286,7 +286,7 @@ export const manual = [
     part(
       'Check the machine',
       'Use macOS 14 or later and the arm64 disk image. Compare the local SHA-256 with the release checksum. The Mac build has an ad-hoc signature and lacks notarization. Review its origin before granting launch approval.',
-      'uname -m\nshasum -a 256 Silicon-Studio-1.141.4-arm64.dmg'
+      'uname -m\nshasum -a 256 Silicon-Studio-1.141.5-arm64.dmg'
     ),
     part(
       'Check the build prerequisites',

@@ -8,7 +8,7 @@ The repository version loads the v1 source from commit b6989e5f via Git and the 
 
 The first array comes from the eight-bit Nangate45 PWM route in pwm.json. The two deterministic stress cases cover the default export cap and a larger imported dataset. Each measurement is the mean latency in one batch. The driver discards three warm-ups and reports the median across 21 batches, in microseconds per chart. CPU frequency and other processes can affect results.
 
-## Desktop acceleration in 1.141.4
+## Desktop acceleration in 1.141.5
 
 The fourth series, studio, uses the compiled desktop module. This includes copying endpoint values into WebAssembly and assembling the chart in TypeScript. The revised series runs the TypeScript fallback in an ES module without CommonJS require. The standalone prototype uses a separate native process with its own internal timer. The desktop module is preloaded before timing.
 

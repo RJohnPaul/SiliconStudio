@@ -1344,7 +1344,8 @@ export class Flows {
 		let cdl: string | undefined;
 		const needCdl = v.lvs !== false && !!platform.cdl && fs.existsSync(input('6_final.odb'));
 		if (needCdl && tools.openroad.mode === 'native' && ((klayout && tools.klayoutApp.mode === 'native' && platform.lvsDeck) || (magic && tools.netgen.mode === 'native'))) {
-			fs.writeFileSync(out('write_cdl.tcl'), `read_db ${tcl(input('6_final.odb'), tools.openroad)}\nwrite_cdl -masters ${tcl(platform.cdl, tools.openroad)} -include_fillers ${tcl(out('design.cdl'), tools.openroad)}\n`);
+			// -masters is a Tcl list. Preserve a single entry under Silicon Studio.app and WSL Program Files.
+			fs.writeFileSync(out('write_cdl.tcl'), `read_db ${tcl(input('6_final.odb'), tools.openroad)}\nwrite_cdl -masters ${tcl([platform.cdl], tools.openroad)} -include_fillers ${tcl(out('design.cdl'), tools.openroad)}\n`);
 			const r = await this.step(ctx, tools.openroad, ['-no_init', '-no_splash', '-exit', out('write_cdl.tcl')], ctx.dir, 'write-cdl.log', token, timeout);
 			if (r.exitCode === 0 && fs.existsSync(out('design.cdl'))) {
 				cdl = out('design.cdl');

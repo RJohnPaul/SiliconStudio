@@ -45,7 +45,7 @@ export const studies: Guide[] = [
     group: 'Research',
     title: 'Where Rust speeds up Studio',
     summary:
-      'Studio 1.141.4 uses Rust to process timing data on Mac and Windows. At 5,000 synthetic endpoints, the histogram took 32.53 µs on an M2 Max, down from 87.25 µs in v1.',
+      'Studio 1.141.5 uses Rust to process timing data on Mac and Windows. At 5,000 synthetic endpoints, the histogram took 32.53 µs on an M2 Max, down from 87.25 µs in v1.',
     topics: [
       {
         title: 'Where time goes',

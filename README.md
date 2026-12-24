@@ -82,12 +82,12 @@ and one project file, and snapshots every run so you can reproduce it.
 
 ## Download
 
-For the 1.141.4 builds, see the [installer and example guide](docs/desktop-setup.md). The Windows x64 preview bundles an RTL-to-GDSII toolchain for WSL 2 and verifies a PWM design during setup. Apple Silicon is the native performance reference. Both installers include a Rust timing kernel compiled to WebAssembly. [Read the benchmark](https://silicon-studio-hazel.vercel.app/docs/rust-study) or [browse the guides](https://silicon-studio-hazel.vercel.app/docs).
+For the 1.141.5 builds, see the [installer and example guide](docs/desktop-setup.md). The Windows x64 preview bundles an RTL-to-GDSII toolchain for WSL 2 and verifies a PWM design during setup. Apple Silicon is the native performance reference. Both installers include a Rust timing kernel compiled to WebAssembly. [Read the benchmark](https://silicon-studio-hazel.vercel.app/docs/rust-study) or [browse the guides](https://silicon-studio-hazel.vercel.app/docs).
 
 
 | | App | What it is | Get it |
 | :-: | --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/icon.png" width="36" /> | **Silicon Studio** | The full IDE: Verilog to GDSII on open EDA tools, with Flip | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.4/Silicon-Studio-1.141.4-arm64.dmg) · [**Windows x64 EXE**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.4/Silicon-Studio-1.141.4-Setup-x64.exe) |
+| <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/icon.png" width="36" /> | **Silicon Studio** | The full IDE: Verilog to GDSII on open EDA tools, with Flip | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.5/Silicon-Studio-1.141.5-arm64.dmg) · [**Windows x64 EXE**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.5/Silicon-Studio-1.141.5-Setup-x64.exe) |
 | <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/gamify-icon.png" width="36" /> | **Gamify Studio** | The same flow as a game for learning digital design | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.1/Gamify-Studio-1.141.1-arm64.dmg) |
 
 Windows requires x64, AVX2 and WSL 2 with hardware virtualization. For Mac use Apple Silicon (M1 or later), macOS 14+, and [Homebrew](https://brew.sh) for the EDA tools.
