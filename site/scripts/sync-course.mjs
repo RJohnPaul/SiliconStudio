@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 // A standalone site checkout uses the last generated catalog.
 const root = "../silicon-studio/extensions/silicon-studio/lessons/";
-if (!existsSync("../silicon-studio")) process.exit(0);
+if (!existsSync(root + "catalog.json")) process.exit(0);
 const tasks = JSON.parse(readFileSync(root + "catalog.json")).map(
   ({ id, title, chapter, chapterTitle, objective, goalText, rtl }) => {
     const brief = readFileSync(root + id + "/LESSON.md", "utf8");
