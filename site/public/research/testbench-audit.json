@@ -1,0 +1,34 @@
+[
+  {
+    "id": "tb-jc",
+    "stage": "extraction"
+  },
+  {
+    "id": "tb-pwm",
+    "stage": "compilation"
+  },
+  {
+    "id": "accumulator-007:tb",
+    "stage": "compilation"
+  },
+  {
+    "id": "binary_counter-035:tb",
+    "stage": "extraction"
+  },
+  {
+    "id": "comparator-009:tb",
+    "stage": "extraction"
+  },
+  {
+    "id": "johnson_counter-004:tb",
+    "stage": "compilation"
+  },
+  {
+    "id": "mux-015:tb",
+    "stage": "compilation"
+  },
+  {
+    "id": "ring_counter-014:tb",
+    "stage": "extraction"
+  }
+]

@@ -22,7 +22,7 @@ with **Flip**, a small AI assistant that runs on your machine and reads your rep
 
 <br />
 
-[**Download**](#download) &nbsp;·&nbsp; [**Quick start**](#quick-start) &nbsp;·&nbsp; [**The flow**](#the-flow) &nbsp;·&nbsp; [**Flip**](#flip-the-on-device-assistant) &nbsp;·&nbsp; [**Gamify Studio**](#gamify-studio) &nbsp;·&nbsp; [**Build**](#build-from-source) &nbsp;·&nbsp; [**FAQ**](#faq)
+[**Download**](#download) &nbsp;·&nbsp; [**Quick start**](#quick-start) &nbsp;·&nbsp; [**The flow**](#the-flow) &nbsp;·&nbsp; [**Flip**](#flip-the-on-device-assistant) &nbsp;·&nbsp; [**Silicon Learn**](#silicon-learn) &nbsp;·&nbsp; [**Build**](#build-from-source) &nbsp;·&nbsp; [**FAQ**](#faq)
 
 <br />
 
@@ -72,8 +72,7 @@ and one project file, and snapshots every run so you can reproduce it.
     </td>
     <td valign="top">
       <h3>Learn it as a game</h3>
-      <a href="#gamify-studio">Gamify Studio</a> turns the same flow into a 12-lesson campaign with XP, quests,
-      streaks and achievements.
+      <a href="#silicon-learn">Silicon Learn</a> includes 12 checked tasks and four chapter badges in the editor.
     </td>
   </tr>
 </table>
@@ -82,23 +81,21 @@ and one project file, and snapshots every run so you can reproduce it.
 
 ## Download
 
-For the 1.141.6 builds, see the [installer and example guide](docs/desktop-setup.md). The Windows x64 preview bundles an RTL-to-GDSII toolchain for WSL 2 and verifies a PWM design during setup. Apple Silicon is the native performance reference. Both installers include a Rust timing kernel compiled to WebAssembly. [Read the benchmark](https://silicon-studio-hazel.vercel.app/docs/rust-study) or [browse the guides](https://silicon-studio-hazel.vercel.app/docs).
+For Mac 1.141.7 and Windows 1.141.6, see the [installer and example guide](docs/desktop-setup.md). The Windows x64 preview bundles an RTL-to-GDSII toolchain for WSL 2 and verifies a PWM design during setup. Apple Silicon is the native performance reference. Both installers include a Rust timing kernel compiled to WebAssembly. [Read the benchmark](https://silicon-studio-hazel.vercel.app/docs/rust-study) or [browse the guides](https://silicon-studio-hazel.vercel.app/docs).
 
 
 | | App | What it is | Get it |
 | :-: | --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/icon.png" width="36" /> | **Silicon Studio** | The full IDE: Verilog to GDSII on open EDA tools, with Flip | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/latest/download/Silicon-Studio-arm64.dmg) · [**Windows x64 EXE**](https://github.com/RJohnPaul/SiliconStudio/releases/latest/download/Silicon-Studio-Setup-x64.exe) |
-| <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/gamify-icon.png" width="36" /> | **Gamify Studio** | The same flow as a game for learning digital design | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.1/Gamify-Studio-1.141.1-arm64.dmg) |
+| <img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/icon.png" width="36" /> | **Silicon Studio** | The full IDE: Verilog to GDSII on open EDA tools, with Flip | [**Download .dmg (Apple Silicon)**](https://github.com/RJohnPaul/SiliconStudio/releases/latest/download/Silicon-Studio-arm64.dmg) · [**Windows x64 EXE**](https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.6/Silicon-Studio-Setup-x64.exe) |
 
 Windows requires x64, AVX2 and WSL 2 with hardware virtualization. For Mac use Apple Silicon (M1 or later), macOS 14+, and [Homebrew](https://brew.sh) for the EDA tools.
-Both apps install side by side and share the tools in `~/.silicon-studio/tools`.
+Studio stores the tools in `~/.silicon-studio/tools`.
 
 > [!IMPORTANT]
 > The builds are ad-hoc signed, not notarized, so macOS blocks the first launch. Allow it once:
 >
 > ```bash
 > xattr -dr com.apple.quarantine "/Applications/Silicon Studio.app"
-> xattr -dr com.apple.quarantine "/Applications/Gamify Studio.app"
 > ```
 
 <br />
@@ -228,33 +225,15 @@ and physical verification reports. Asking a question leaves the runs unchanged.
 Flip has moods that follow the flow: thinking, happy when a step passes, worried after a failure, asleep when Ollama is off.
 
 > [!NOTE]
-> Flip works with any chat model today (`ollama pull qwen3:4b-instruct` is a good start). Its own model,
-> **Tapeout** (`tapeout`), a LoRA fine-tune on the Qwen3-1.7B architecture on **613 proven designs** and **7,982 training examples**,
-> is trained and passes **86 %** of held-out checks against 63 % for qwen3:4b-instruct ([`flip-model/`](https://github.com/RJohnPaul/SiliconStudio/blob/main/silicon-studio/extensions/silicon-studio/flip-model/README.md)).
+> On Mac 1.141.7 open **Choose Flip’s Model**. **Tapeout Bolt** is the fast 1.7B model included with the editor. **Tapeout Core** is an optional 4B model for design and verification questions. The initial Core download is 2.5 GB. Both use local Ollama. Read the [training record and setup](silicon-studio/extensions/silicon-studio/flip-model/CORE.md). Use `/status` and `/slack` to inspect saved reports without inference.
 
 <br />
 
-## Gamify Studio
+## Silicon Learn
 
-<img src="https://raw.githubusercontent.com/RJohnPaul/SiliconStudio/main/site/public/images/silicon/gamify-icon.png" width="110" align="right" alt="Gamify Studio" />
+In Mac 1.141.7, choose **Silicon Learn** on Home or open the Silicon Learn section of the Studio sidebar. Select a task to create a project in `~/Silicon Learn`. Edit the starter RTL and run the check in the brief. Studio stores progress in your local profile and awards one badge per completed chapter. You can revisit any task. Existing project files are kept.
 
-A companion app with the whole Silicon Studio flow and a game on top, for **learning digital design**. The real tools
-grade every lesson: your simulation has to match the golden output, or synthesis, equivalence and DRC have to pass.
-
-| Chapter | Lessons |
-| --- | --- |
-| **01 · Combinational Logic** | gates, half adder, full adder, 4:1 mux |
-| **02 · Sequential Logic** | D flip-flop, counter, Johnson counter, a `101` sequence-detector FSM |
-| **03 · Synthesis & Proof** | map to cells, prove equivalence |
-| **04 · Physical Design** | place and route to GDSII, clean DRC |
-
-- **XP and levels:** lint 10, simulation 20, synthesis 25, place and route 60; ten titles from *Novice Tinkerer* to *Tape-out Legend*
-- **Daily quests**, **streaks** and **28 achievements** (*It's Alive!*, *Timing Closed*, *Clean Silicon*, *Sky Walker*…)
-- A **Quest Hub** with a campaign map, a **Quest Log** in the activity bar and an XP bar in the status bar
-
-More: [`gamify-studio/README.md`](https://github.com/RJohnPaul/SiliconStudio/blob/main/gamify-studio/README.md)
-
-<br />
+The website at `/learn` previews the same twelve tasks. The site build regenerates its catalog from Studio’s lessons in a full checkout. Legacy Gamify projects and profiles remain separate.
 
 ## Build from source
 
@@ -273,10 +252,9 @@ cd SiliconStudio/silicon-studio
 ```
 
 <details>
-<summary><b>Gamify Studio, DMG packaging, signing and the landing page</b></summary>
+<summary><b>DMG packaging, signing and the landing page</b></summary>
 <br />
 
-- **Gamify Studio** builds the same way from `gamify-studio/source`, into `gamify-studio/dist/`.
 - **DMG window:** the background and the drag-to-Applications layout come from [dmgbuild](https://github.com/dmgbuild/dmgbuild)
   and `build/darwin/dmg-settings.py`; `scripts/package-mac.sh` installs dmgbuild on first use.
 - **Notarized builds:** set `SIGN_IDENTITY` and `NOTARY_PROFILE` before `dmg` (see `scripts/package-mac.sh`).
@@ -295,7 +273,7 @@ cd SiliconStudio/silicon-studio
 ```text
 .
 ├── silicon-studio/       the IDE: a VS Code 1.141 fork + extensions/silicon-studio (flows, cockpit, Flip, viewers)
-├── gamify-studio/        Gamify Studio: source/ is a rebranded copy with extensions/gamify on top
+├── gamify-studio/        archived standalone learning edition
 ├── site/                 the landing page (Next.js, Tailwind, GSAP, React Bits)
 ├── workspace/            an example project
 ├── johnson-counter/      the Johnson counter example used in process.md

@@ -99,6 +99,8 @@ export const SLASH: readonly SlashCommand[] = [
 	{ name: 'tb', hint: '[module]', description: 'Write a self-checking testbench' },
 	{ name: 'assert', hint: '[module]', description: 'Add formal properties Yosys can prove' },
 	{ name: 'sdc', hint: '', description: 'Write or review SDC constraints' },
+	{ name: 'status', hint: '', description: 'List saved run results locally' },
+	{ name: 'slack', hint: '', description: 'Read timing facts without model inference' },
 	{ name: 'timing', hint: '', description: 'Explain the latest timing results' },
 	{ name: 'signoff', hint: '', description: 'Explain DRC/LVS and what signoff still needs' },
 	{ name: 'lint', hint: '', description: 'Run lint, then explain the result' },

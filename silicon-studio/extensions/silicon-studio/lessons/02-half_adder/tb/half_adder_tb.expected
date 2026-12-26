@@ -1,0 +1,4 @@
+0 + 0 = carry 0, sum 0
+0 + 1 = carry 0, sum 1
+1 + 0 = carry 0, sum 1
+1 + 1 = carry 1, sum 0

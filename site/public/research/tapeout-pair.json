@@ -1,0 +1,632 @@
+[
+  {
+    "model": "tapeout-bolt",
+    "passed": 0,
+    "total": 20,
+    "medianTps": 128.61284018347425,
+    "samples": [
+      {
+        "question": "What decimal value is 8-bit two’s complement 11110110?",
+        "expected": "-10",
+        "answer": "The 8-bit two’s complement binary number `11110110` is interpreted as follows:\n\n1. Start from the leftmost bit: `1` is the sign bit.\n2. Since the sign bit is",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 271.683,
+        "totalMs": 1474.137083
+      },
+      {
+        "question": "What is the minimum number of address bits for 513 words?",
+        "expected": "10",
+        "answer": "The minimum number of address bits for 513 words is **9** (since 2^9 = 512, which is the smallest power of two greater than 513).",
+        "pass": false,
+        "tokens": 43,
+        "decodeMs": 237.948,
+        "totalMs": 276.644125
+      },
+      {
+        "question": "How many states are in the normal cycle of a 9-stage Johnson counter?",
+        "expected": "18",
+        "answer": "The number of states in the normal cycle of a 9-stage Johnson counter is **9**.",
+        "pass": false,
+        "tokens": 21,
+        "decodeMs": 114.563,
+        "totalMs": 152.780958
+      },
+      {
+        "question": "Which file format normally carries extracted parasitics, SDC or SPEF?",
+        "expected": "SPEF",
+        "answer": "The file format that normally carries extracted parasitics, SDC or SPEF is **`.sdc`**.",
+        "pass": false,
+        "tokens": 24,
+        "decodeMs": 130.997999,
+        "totalMs": 168.81375
+      },
+      {
+        "question": "An ideal 8 ns clock runs at how many MHz?",
+        "expected": "125",
+        "answer": "An ideal 8 ns clock runs at **125 MHz** (since 1 MHz = 1e6 cycles per second, and 1 cycle = 8 ns → 1 / 8 = 0.12",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 269.177,
+        "totalMs": 307.058208
+      },
+      {
+        "question": "How many data inputs does a mux with four select bits have if fully populated?",
+        "expected": "16",
+        "answer": "A 4-to-1 multiplexer has **4** data inputs.",
+        "pass": false,
+        "tokens": 16,
+        "decodeMs": 87.109,
+        "totalMs": 126.722
+      },
+      {
+        "question": "How many bits change between successive reflected Gray code words?",
+        "expected": "1",
+        "answer": "The number of bits that change between successive reflected Gray code words is **1**.",
+        "pass": false,
+        "tokens": 18,
+        "decodeMs": 99.683,
+        "totalMs": 136.127333
+      },
+      {
+        "question": "Does a transparent latch respond to a level or an edge?",
+        "expected": "level",
+        "answer": "A transparent latch responds to a **level** (constant input signal). It does not change state until the input signal is changed, and it is not edge-sensitive.",
+        "pass": false,
+        "tokens": 34,
+        "decodeMs": 188.552,
+        "totalMs": 225.971167
+      },
+      {
+        "question": "Which CDC structure transfers a stream between unrelated clocks, an asynchronous FIFO or a single synchronizer?",
+        "expected": "asynchronous FIFO",
+        "answer": "A CDC structure that transfers a stream between unrelated clocks is a **synchronizer** (e.g., a two-stage synchronizer), not a FIFO. It ensures data integrity by reducing metastability and is typically used in asynchronous communication between different",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 271.896,
+        "totalMs": 310.323166
+      },
+      {
+        "question": "How many nonzero states occur in a maximal 6-bit LFSR?",
+        "expected": "63",
+        "answer": "A maximal 6-bit LFSR has **63** nonzero states.",
+        "pass": false,
+        "tokens": 17,
+        "decodeMs": 91.754,
+        "totalMs": 129.888666
+      },
+      {
+        "question": "Which check compares extracted netlist connectivity to the schematic, LVS or DRC?",
+        "expected": "LVS",
+        "answer": "The check that compares extracted netlist connectivity to the schematic, LVS or DRC is **OpenSTA**.",
+        "pass": false,
+        "tokens": 24,
+        "decodeMs": 132.673,
+        "totalMs": 171.96925
+      },
+      {
+        "question": "Which delay is used for a same-edge hold check on the data path, minimum or maximum?",
+        "expected": "minimum",
+        "answer": "The delay used for a same-edge hold check on the data path is `set_input_delay`, `set_output_delay`, or `set_clock_latency`.",
+        "pass": false,
+        "tokens": 31,
+        "decodeMs": 173.403,
+        "totalMs": 211.779041
+      },
+      {
+        "question": "Which Verilog assignment operator schedules a nonblocking update?",
+        "expected": "<=",
+        "answer": "The Verilog assignment operator that schedules a nonblocking update is `=`. It is used to assign a value to a variable in a clocked block, ensuring that the update is applied after the clock cycle. It does not introduce any timing",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 271.667,
+        "totalMs": 308.331375
+      },
+      {
+        "question": "How many cycles are high in one period of an unsigned 8-bit PWM using count < 37?",
+        "expected": "37",
+        "answer": "The number of cycles high in one period of an unsigned 8-bit PWM using `count < 37` is **36**.",
+        "pass": false,
+        "tokens": 30,
+        "decodeMs": 168.027,
+        "totalMs": 207.793958
+      },
+      {
+        "question": "If a data path arrives at 4.8 ns and setup requires arrival by 4.3 ns, what is setup slack in ns?",
+        "expected": "-0.5",
+        "answer": "Setup slack is 0.5 ns.",
+        "pass": false,
+        "tokens": 10,
+        "decodeMs": 52.332,
+        "totalMs": 91.989666
+      },
+      {
+        "question": "How many distinct Boolean functions exist on two inputs?",
+        "expected": "16",
+        "answer": "There are 4 possible values for each input (0 or 1), so with 2 inputs, there are 4 × 4 = 16 distinct Boolean functions.\n\nAnswer: 16",
+        "pass": false,
+        "tokens": 42,
+        "decodeMs": 236.739,
+        "totalMs": 275.212167
+      },
+      {
+        "question": "How many bits are needed for a full unsigned 7 by 5 bit product?",
+        "expected": "12",
+        "answer": "The number of bits needed for a full unsigned 7 by 5 bit product is 35.",
+        "pass": false,
+        "tokens": 22,
+        "decodeMs": 120.601,
+        "totalMs": 158.178084
+      },
+      {
+        "question": "What is the result of a Verilog reduction XOR on 10110101?",
+        "expected": "1",
+        "answer": "The result of a Verilog reduction XOR on 10110101 is **10110101** (the input value, since XOR is a bitwise operation that returns the same as the input in",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 269.575,
+        "totalMs": 307.299667
+      },
+      {
+        "question": "Can a clean RTL simulation alone certify timing closure? Answer yes or no.",
+        "expected": "no",
+        "answer": "No. A clean RTL simulation alone cannot certify timing closure. Timing closure requires verification of timing constraints across all critical paths, including setup, hold, and slack, using tools like OpenSTA or Yosys formal verification. A simulation only confirms",
+        "pass": false,
+        "tokens": 48,
+        "decodeMs": 271.498,
+        "totalMs": 310.814625
+      },
+      {
+        "question": "What is the minimum flip-flop count for a one-hot FSM with 13 states?",
+        "expected": "13",
+        "answer": "The minimum flip-flop count for a one-hot FSM with 13 states is **13**.",
+        "pass": false,
+        "tokens": 23,
+        "decodeMs": 129.801999,
+        "totalMs": 167.73625
+      }
+    ],
+    "speed": [
+      {
+        "tokens": 128,
+        "decodeMs": 758.177,
+        "tps": 168.82601292310372
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 816.606,
+        "tps": 156.74633789122294
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 995.235,
+        "tps": 128.61284018347425
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 1459.536,
+        "tps": 87.69910437289658
+      }
+    ]
+  },
+  {
+    "model": "tapeout-core",
+    "passed": 13,
+    "total": 20,
+    "medianTps": 41.689710002468814,
+    "samples": [
+      {
+        "question": "What decimal value is 8-bit two’s complement 11110110?",
+        "expected": "-10",
+        "answer": "246",
+        "pass": false,
+        "tokens": 4,
+        "decodeMs": 59.667,
+        "totalMs": 1706.616125
+      },
+      {
+        "question": "What is the minimum number of address bits for 513 words?",
+        "expected": "10",
+        "answer": "9",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 21.011,
+        "totalMs": 188.129875
+      },
+      {
+        "question": "How many states are in the normal cycle of a 9-stage Johnson counter?",
+        "expected": "18",
+        "answer": "9",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 18.697,
+        "totalMs": 175.78425
+      },
+      {
+        "question": "Which file format normally carries extracted parasitics, SDC or SPEF?",
+        "expected": "SPEF",
+        "answer": "SPEF",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 52.736,
+        "totalMs": 199.234834
+      },
+      {
+        "question": "An ideal 8 ns clock runs at how many MHz?",
+        "expected": "125",
+        "answer": "125",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 50.602,
+        "totalMs": 189.71225
+      },
+      {
+        "question": "How many data inputs does a mux with four select bits have if fully populated?",
+        "expected": "16",
+        "answer": "16",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 33.694,
+        "totalMs": 167.88025
+      },
+      {
+        "question": "How many bits change between successive reflected Gray code words?",
+        "expected": "1",
+        "answer": "1",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.582,
+        "totalMs": 109.512875
+      },
+      {
+        "question": "Does a transparent latch respond to a level or an edge?",
+        "expected": "level",
+        "answer": "level",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 17.129,
+        "totalMs": 147.581209
+      },
+      {
+        "question": "Which CDC structure transfers a stream between unrelated clocks, an asynchronous FIFO or a single synchronizer?",
+        "expected": "asynchronous FIFO",
+        "answer": "asynchronous FIFO",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 47.96,
+        "totalMs": 179.593875
+      },
+      {
+        "question": "How many nonzero states occur in a maximal 6-bit LFSR?",
+        "expected": "63",
+        "answer": "31",
+        "pass": false,
+        "tokens": 3,
+        "decodeMs": 31.688,
+        "totalMs": 157.236291
+      },
+      {
+        "question": "Which check compares extracted netlist connectivity to the schematic, LVS or DRC?",
+        "expected": "LVS",
+        "answer": "LVS",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 32.648,
+        "totalMs": 159.573625
+      },
+      {
+        "question": "Which delay is used for a same-edge hold check on the data path, minimum or maximum?",
+        "expected": "minimum",
+        "answer": "maximum",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 16.004,
+        "totalMs": 144.640833
+      },
+      {
+        "question": "Which Verilog assignment operator schedules a nonblocking update?",
+        "expected": "<=",
+        "answer": "`=`",
+        "pass": false,
+        "tokens": 3,
+        "decodeMs": 30.325,
+        "totalMs": 155.851041
+      },
+      {
+        "question": "How many cycles are high in one period of an unsigned 8-bit PWM using count < 37?",
+        "expected": "37",
+        "answer": "37",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 31.03,
+        "totalMs": 154.578583
+      },
+      {
+        "question": "If a data path arrives at 4.8 ns and setup requires arrival by 4.3 ns, what is setup slack in ns?",
+        "expected": "-0.5",
+        "answer": "1.5",
+        "pass": false,
+        "tokens": 4,
+        "decodeMs": 44.338,
+        "totalMs": 168.460375
+      },
+      {
+        "question": "How many distinct Boolean functions exist on two inputs?",
+        "expected": "16",
+        "answer": "16",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 30.766,
+        "totalMs": 149.950209
+      },
+      {
+        "question": "How many bits are needed for a full unsigned 7 by 5 bit product?",
+        "expected": "12",
+        "answer": "12",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 27.896,
+        "totalMs": 146.177459
+      },
+      {
+        "question": "What is the result of a Verilog reduction XOR on 10110101?",
+        "expected": "1",
+        "answer": "1",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.617999,
+        "totalMs": 135.22725
+      },
+      {
+        "question": "Can a clean RTL simulation alone certify timing closure? Answer yes or no.",
+        "expected": "no",
+        "answer": "no",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.044,
+        "totalMs": 132.001708
+      },
+      {
+        "question": "What is the minimum flip-flop count for a one-hot FSM with 13 states?",
+        "expected": "13",
+        "answer": "13",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 27.586,
+        "totalMs": 144.052417
+      }
+    ],
+    "speed": [
+      {
+        "tokens": 128,
+        "decodeMs": 1944.493,
+        "tps": 65.82692763614989
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 2748.99,
+        "tps": 46.56255570227611
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 3070.302,
+        "tps": 41.689710002468814
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 3334.165,
+        "tps": 38.39042158981334
+      }
+    ]
+  },
+  {
+    "model": "qwen3:4b-instruct",
+    "passed": 13,
+    "total": 20,
+    "medianTps": 39.708292952894794,
+    "samples": [
+      {
+        "question": "What decimal value is 8-bit two’s complement 11110110?",
+        "expected": "-10",
+        "answer": "246",
+        "pass": false,
+        "tokens": 4,
+        "decodeMs": 45.866,
+        "totalMs": 2398.838208
+      },
+      {
+        "question": "What is the minimum number of address bits for 513 words?",
+        "expected": "10",
+        "answer": "9",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 15.334,
+        "totalMs": 141.527833
+      },
+      {
+        "question": "How many states are in the normal cycle of a 9-stage Johnson counter?",
+        "expected": "18",
+        "answer": "9",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 17.152,
+        "totalMs": 143.451959
+      },
+      {
+        "question": "Which file format normally carries extracted parasitics, SDC or SPEF?",
+        "expected": "SPEF",
+        "answer": "SPEF",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 44.934,
+        "totalMs": 171.551958
+      },
+      {
+        "question": "An ideal 8 ns clock runs at how many MHz?",
+        "expected": "125",
+        "answer": "125",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 45.667,
+        "totalMs": 171.372584
+      },
+      {
+        "question": "How many data inputs does a mux with four select bits have if fully populated?",
+        "expected": "16",
+        "answer": "16",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 32.075,
+        "totalMs": 159.228667
+      },
+      {
+        "question": "How many bits change between successive reflected Gray code words?",
+        "expected": "1",
+        "answer": "1",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 15.383,
+        "totalMs": 107.635292
+      },
+      {
+        "question": "Does a transparent latch respond to a level or an edge?",
+        "expected": "level",
+        "answer": "level",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.698,
+        "totalMs": 140.83375
+      },
+      {
+        "question": "Which CDC structure transfers a stream between unrelated clocks, an asynchronous FIFO or a single synchronizer?",
+        "expected": "asynchronous FIFO",
+        "answer": "asynchronous FIFO",
+        "pass": true,
+        "tokens": 4,
+        "decodeMs": 44.804,
+        "totalMs": 171.40075
+      },
+      {
+        "question": "How many nonzero states occur in a maximal 6-bit LFSR?",
+        "expected": "63",
+        "answer": "31",
+        "pass": false,
+        "tokens": 3,
+        "decodeMs": 30.972,
+        "totalMs": 156.138542
+      },
+      {
+        "question": "Which check compares extracted netlist connectivity to the schematic, LVS or DRC?",
+        "expected": "LVS",
+        "answer": "LVS",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 29.433,
+        "totalMs": 156.593042
+      },
+      {
+        "question": "Which delay is used for a same-edge hold check on the data path, minimum or maximum?",
+        "expected": "minimum",
+        "answer": "maximum",
+        "pass": false,
+        "tokens": 2,
+        "decodeMs": 16.373,
+        "totalMs": 143.692083
+      },
+      {
+        "question": "Which Verilog assignment operator schedules a nonblocking update?",
+        "expected": "<=",
+        "answer": "`=`",
+        "pass": false,
+        "tokens": 3,
+        "decodeMs": 31.53,
+        "totalMs": 157.38825
+      },
+      {
+        "question": "How many cycles are high in one period of an unsigned 8-bit PWM using count < 37?",
+        "expected": "37",
+        "answer": "37",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 32.27,
+        "totalMs": 162.523917
+      },
+      {
+        "question": "If a data path arrives at 4.8 ns and setup requires arrival by 4.3 ns, what is setup slack in ns?",
+        "expected": "-0.5",
+        "answer": "1.5",
+        "pass": false,
+        "tokens": 4,
+        "decodeMs": 45.46,
+        "totalMs": 177.512875
+      },
+      {
+        "question": "How many distinct Boolean functions exist on two inputs?",
+        "expected": "16",
+        "answer": "16",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 31.776,
+        "totalMs": 161.551042
+      },
+      {
+        "question": "How many bits are needed for a full unsigned 7 by 5 bit product?",
+        "expected": "12",
+        "answer": "12",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 31.612,
+        "totalMs": 161.430959
+      },
+      {
+        "question": "What is the result of a Verilog reduction XOR on 10110101?",
+        "expected": "1",
+        "answer": "1",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.094999,
+        "totalMs": 148.513334
+      },
+      {
+        "question": "Can a clean RTL simulation alone certify timing closure? Answer yes or no.",
+        "expected": "no",
+        "answer": "no",
+        "pass": true,
+        "tokens": 2,
+        "decodeMs": 16.969,
+        "totalMs": 147.864875
+      },
+      {
+        "question": "What is the minimum flip-flop count for a one-hot FSM with 13 states?",
+        "expected": "13",
+        "answer": "13",
+        "pass": true,
+        "tokens": 3,
+        "decodeMs": 32.264,
+        "totalMs": 164.871833
+      }
+    ],
+    "speed": [
+      {
+        "tokens": 128,
+        "decodeMs": 2251.905,
+        "tps": 56.84076370894864
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 3245.422,
+        "tps": 39.44017141684502
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 2888.491,
+        "tps": 44.313795680858966
+      },
+      {
+        "tokens": 128,
+        "decodeMs": 3223.508,
+        "tps": 39.708292952894794
+      }
+    ]
+  }
+]

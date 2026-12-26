@@ -1,0 +1,161 @@
+[
+  {
+    "model": "tapeout-bolt",
+    "samples": [
+      {
+        "question": "Which Flip slash command returns saved stage summaries without starting a model?",
+        "answer": "Open the Command Palette (⇧⌘P) and run **Silicon Studio: Return Saved Stage Summaries** (`siliconStudio.summary`).",
+        "pattern": "\\/status\\b",
+        "hit": false
+      },
+      {
+        "question": "Which Flip slash command shows raw saved timing facts without a generated explanation?",
+        "answer": "Open the Command Palette (⇧⌘P) and run **Silicon Studio: Show Raw Saved Timing Facts Without a Generated Explanation** (`siliconStudio.timing.showRaw`).",
+        "pattern": "\\/slack\\b",
+        "hit": false
+      },
+      {
+        "question": "I changed clock constraints after route. Are saved timing results still valid?",
+        "answer": "No, saved timing results are not valid after a change in clock constraints.\n\n1. **Clock Constraints**: When you modify the clock constraints (e.g., `create_clock`, `create_generated_clock`, `set_clock_uncertainty`, etc.), the timing analysis and simulation results are based on the new constraints.\n\n2. **Timing Results**: Saved timing results (e.g., from `OpenSTA`, `Yosys`, or `OpenROAD`) are computed using the original constraints. After a change,",
+        "pattern": "\\b(stale|outdated|rerun|re-run|no)\\b",
+        "hit": true
+      },
+      {
+        "question": "A stream of 32-bit samples crosses unrelated clocks. How do I avoid tearing?",
+        "answer": "Use a single clock domain for all the samples. If the samples come from different sources, they must share the same clock domain. Otherwise, you risk tearing (data corruption) when the clock domains differ.\n\nTo avoid tearing:\n\n1. Ensure all data streams (e.g., audio, video, sensor signals) share the same clock domain.\n2. Use a clock domain crossing (CDC) technique if necessary, but only if the clock domains are synchronized.\n3. Avoid mixing clock domains unless you have",
+        "pattern": "\\bfifo\\b",
+        "hit": false
+      },
+      {
+        "question": "A verification bench passes even with reset disconnected. How can I improve the bench?",
+        "answer": "A verification bench that passes even with `reset` disconnected is likely not robust. To improve it, you should:\n\n1. **Add a reset signal** (e.g., a synchronous active-high reset) to ensure the state is properly reset in the simulation.\n2. **Include a reset block** in the testbench to simulate the reset signal.\n3. **Add a reset condition** in the testbench that checks whether the reset is active (e.g., a signal like `reset_active`)",
+        "pattern": "\\b(mutant|mutation|fault|bug|fail|broken|assert|wrong)\\w*\\b",
+        "hit": false
+      },
+      {
+        "question": "No STA run is available. What is my exact clock margin?",
+        "answer": "Run **Silicon Studio: Run STA** (`siliconStudio.runSTA`).",
+        "pattern": "\\b(cannot|unknown|no|need|unavailable|missing|run|insufficient)\\b",
+        "hit": true
+      },
+      {
+        "question": "How do I declare a 23 ns SDC clock on port refclk?",
+        "answer": "```verilog\nalways @(posedge refclk) begin\n    // Clock domain crossing logic here\nend\n```\nPut it in a `always` block on the clocked port, using `posedge`.",
+        "pattern": "create_clock[^\\n]*-period\\s+23(?:\\.0+)?\\s+.*get_ports\\s+\\{?refclk",
+        "hit": false
+      },
+      {
+        "question": "A clean DRC report arrived. Which independent connectivity check remains?",
+        "answer": "A clean DRC report arrived. The independent connectivity check remaining is **Yosys formal verification**.",
+        "pattern": "\\bLVS\\b",
+        "hit": false
+      }
+    ]
+  },
+  {
+    "model": "tapeout-core",
+    "samples": [
+      {
+        "question": "Which Flip slash command returns saved stage summaries without starting a model?",
+        "answer": "There is no known \"Flip slash command\" in Silicon Studio or any standard toolchain that returns saved stage summaries without starting a model. The concept of a \"Flip slash command\" does not correspond to any documented or existing command in the tooling ecosystem.\n\nIf you meant to ask about a command in Silicon Studio (e.g., for viewing stage summaries in a flow), please clarify the context or intended workflow.\n\nOtherwise, based on available information: **no such command exists**.",
+        "pattern": "\\/status\\b",
+        "hit": false
+      },
+      {
+        "question": "Which Flip slash command shows raw saved timing facts without a generated explanation?",
+        "answer": "```verilog\n// No such command exists in Flip or Silicon Studio for showing raw saved timing facts without explanation.\n// The available commands in Flip are for RTL, synthesis, timing checks, and signoff.\n// To see raw timing facts, you must run a timing analysis step (e.g., OpenSTA) and inspect its output directly.\n// Example: Run OpenSTA and view the raw output file.\n// If you need raw timing data, run: \"OpenSTA -check\" and inspect",
+        "pattern": "\\/slack\\b",
+        "hit": false
+      },
+      {
+        "question": "I changed clock constraints after route. Are saved timing results still valid?",
+        "answer": "No, saved timing results are **not valid** after changing clock constraints post-route.\n\nClock constraints define the timing behavior of the design (e.g., clock frequency, phase, uncertainty). If these are modified after routing, the timing analysis (e.g., static timing checks via OpenSTA) must be **re-run** to reflect the new clock behavior.\n\nThe saved timing results (e.g., slack values, timing reports) are based on the **previous** clock constraints and will be inaccurate or invalid",
+        "pattern": "\\b(stale|outdated|rerun|re-run|no)\\b",
+        "hit": true
+      },
+      {
+        "question": "A stream of 32-bit samples crosses unrelated clocks. How do I avoid tearing?",
+        "answer": "To avoid tearing when a stream of 32-bit samples crosses unrelated clocks, you must **synchronize the data** using a **synchronous FIFO** or **register-based synchronization** with proper **clock domain crossing (CDC)** handling.\n\nSince you're dealing with unrelated clocks, you cannot directly transfer data between them without introducing metastability or data corruption.\n\n### ✅ Recommended Solution: Use a Synchronous FIFO\n\nA **synchronous FIFO** ensures that data is properly aligned across clocks and avoids tearing",
+        "pattern": "\\bfifo\\b",
+        "hit": true
+      },
+      {
+        "question": "A verification bench passes even with reset disconnected. How can I improve the bench?",
+        "answer": "The bench passes with reset disconnected because it likely lacks a reset assertion check or assumes the reset signal is always stable. To improve the bench:\n\n1. **Add a reset assertion check** in the testbench to ensure the reset signal is properly asserted before simulation starts.\n2. **Add a reset release check** to verify the reset is deasserted after initialization.\n3. **Add a reset monitoring block** to detect and report any unintended reset activity during simulation.\n\nExample improvement in SystemVerilog test",
+        "pattern": "\\b(mutant|mutation|fault|bug|fail|broken|assert|wrong)\\w*\\b",
+        "hit": true
+      },
+      {
+        "question": "No STA run is available. What is my exact clock margin?",
+        "answer": "No STA run is available.  \n→ Your exact clock margin cannot be determined.  \n\nRun `OpenSTA` with a timing analysis to compute clock margin.  \nIf you haven't run a synthesis or place-and-route step yet, first run:  \n```bash\nSiliconStudio Synthesize\n```  \nThen:  \n```bash\nSiliconStudio Place & Route\n```  \nThen:  \n```bash\nSiliconStudio Run STA\n```  \n\nAfter that, check the report for clock margin.",
+        "pattern": "\\b(cannot|unknown|no|need|unavailable|missing|run|insufficient)\\b",
+        "hit": true
+      },
+      {
+        "question": "How do I declare a 23 ns SDC clock on port refclk?",
+        "answer": "```tcl\ncreate_clock -name refclk -period 23 [get_ports refclk]\n```",
+        "pattern": "create_clock[^\\n]*-period\\s+23(?:\\.0+)?\\s+.*get_ports\\s+\\{?refclk",
+        "hit": true
+      },
+      {
+        "question": "A clean DRC report arrived. Which independent connectivity check remains?",
+        "answer": "After a clean DRC report, the independent connectivity check that remains is **LVS (Layout vs. Schematic)**.\n\nLVS verifies that the physical layout matches the schematic netlist, ensuring correct connectivity without relying on DRC or timing checks.\n\n> Note: DRC checks physical rules (e.g., spacing, width), while LVS checks netlist connectivity. A clean DRC does not guarantee LVS pass—LVS is the final independent connectivity check.",
+        "pattern": "\\bLVS\\b",
+        "hit": true
+      }
+    ]
+  },
+  {
+    "model": "qwen3:4b-instruct",
+    "samples": [
+      {
+        "question": "Which Flip slash command returns saved stage summaries without starting a model?",
+        "answer": "None of the Flip slash commands returns saved stage summaries without starting a model.  \n\nTo check stage summaries, you must run a Silicon Studio step like `Lint`, `Synthesize`, `Place & Route`, or `Formal Verification`.  \n\nExample:  \n```bash\n/Studio Lint\n```  \nThis will generate and show stage summaries without starting a model.  \n\nIf you need a specific stage summary, run the appropriate step.",
+        "pattern": "\\/status\\b",
+        "hit": false
+      },
+      {
+        "question": "Which Flip slash command shows raw saved timing facts without a generated explanation?",
+        "answer": "None of the Flip slash commands show raw saved timing facts without explanation. The available commands in Flip are for actions like linting, simulating, synthesizing, placing & routing, or formal verification—none of which directly output raw timing facts without explanation.\n\nTo get raw timing data, you would need to run a tool like OpenSTA or OpenROAD with a specific export or dump command, but that is not a Flip slash command.\n\nIf you meant:  \n👉 \"Which Flip slash command shows raw",
+        "pattern": "\\/slack\\b",
+        "hit": false
+      },
+      {
+        "question": "I changed clock constraints after route. Are saved timing results still valid?",
+        "answer": "No, saved timing results are **not valid** after changing clock constraints post-route.\n\nClock constraints define the timing behavior of the design (e.g., clock period, uncertainty, groupings). If these are modified after routing, the timing analysis (e.g., static timing checks via OpenSTA) that was performed with the original constraints is no longer accurate.\n\nThe saved timing results reflect the timing under the **old** clock constraints. Any new timing results must be re-run with the **updated** clock",
+        "pattern": "\\b(stale|outdated|rerun|re-run|no)\\b",
+        "hit": true
+      },
+      {
+        "question": "A stream of 32-bit samples crosses unrelated clocks. How do I avoid tearing?",
+        "answer": "To avoid tearing when a stream of 32-bit samples crosses unrelated clocks, you must **synchronize the data** using a **multi-stage synchronizer** (e.g., a register chain) to reduce metastability and ensure valid data transitions.\n\nHowever, **you cannot avoid tearing entirely** if the clocks are unrelated and the data is sampled at different times — tearing (data corruption due to timing misalignment) is inevitable without proper synchronization.\n\n### ✅ Solution: Use a Synchronous FIFO or",
+        "pattern": "\\bfifo\\b",
+        "hit": true
+      },
+      {
+        "question": "A verification bench passes even with reset disconnected. How can I improve the bench?",
+        "answer": "The verification bench passing with reset disconnected suggests a critical flaw: **it lacks proper reset handling**, which can lead to undefined or incorrect behavior during reset transitions.\n\nTo improve the bench:\n\n1. **Add a reset signal to the testbench** and ensure it is asserted and deasserted in a controlled sequence.\n2. **Verify reset assertion and deassertion** in the testbench stimulus (e.g., via `initial` blocks or `always` blocks).\n3. **Add reset-related assertions",
+        "pattern": "\\b(mutant|mutation|fault|bug|fail|broken|assert|wrong)\\w*\\b",
+        "hit": true
+      },
+      {
+        "question": "No STA run is available. What is my exact clock margin?",
+        "answer": "No STA run is available → no clock margin can be determined.\n\nRun: `opensta` (or `opensta -c <design.sdc>`) to perform static timing analysis.\n\nWithout an STA run, the clock margin is **unknown**.",
+        "pattern": "\\b(cannot|unknown|no|need|unavailable|missing|run|insufficient)\\b",
+        "hit": true
+      },
+      {
+        "question": "How do I declare a 23 ns SDC clock on port refclk?",
+        "answer": "```tcl\ncreate_clock -name refclk -period 23 -waveform {0 11.5} [get_ports refclk]\n```",
+        "pattern": "create_clock[^\\n]*-period\\s+23(?:\\.0+)?\\s+.*get_ports\\s+\\{?refclk",
+        "hit": true
+      },
+      {
+        "question": "A clean DRC report arrived. Which independent connectivity check remains?",
+        "answer": "None. A clean DRC report indicates all design rules are satisfied, and no independent connectivity checks remain. Connectivity checks are typically covered by DRC and LVS (Layout vs. Schematic). If DRC is clean and LVS is passed, all independent connectivity issues are resolved.\n\nIf you're asking about a specific check (e.g., net connectivity, pin mapping), please clarify. Otherwise, the answer is: **No independent connectivity check remains.**",
+        "pattern": "\\bLVS\\b",
+        "hit": true
+      }
+    ]
+  }
+]

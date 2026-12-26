@@ -1,0 +1,3 @@
+Tapeout Bolt is the Silicon Studio round 2 fine-tune of Qwen3-1.7B.
+Tapeout Core is a Silicon Studio LoRA fine-tune of the Qwen3-4B-Instruct-2507 Q4_K_M model distributed by Ollama as qwen3:4b-instruct. The weights were dequantized, adapted, merged and quantized again.
+Qwen models copyright Alibaba Cloud. Both modified models are distributed under Apache License 2.0. See LICENSE.

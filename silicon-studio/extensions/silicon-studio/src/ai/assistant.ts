@@ -12,8 +12,9 @@ import { designReference } from '../designs';
 import { parseModules } from '../newProject';
 import { page } from '../panels';
 import type { StudioServices } from '../services';
-import { charBudget, fitHistory, formatProject } from './context';
+import { coversFile, charBudget, fitHistory, formatProject } from './context';
 import { Attachment, diagnosticsAttachment, EDITOR_CHARS, fileAttachment, fileLabel, firstModule, moduleSource, projectFacts, runAttachment, runState, selectionAttachment, selectionLabel, signoffAttachment, timingAttachment } from './gather';
+import { BOLT, CORE, installTapeout } from './tapeout';
 import { reportsFor } from './reports';
 import { registerInlineEdit } from './inlineEdit';
 import { chat, DEFAULT_PULL, FLIP_MODEL, listModels, ModelInfo, OllamaError, pickModel, remoteHost } from './ollama';
@@ -349,6 +350,14 @@ export function registerAssistant(services: StudioServices): void {
 			let rest = slash.rest;
 			let module: string | undefined;
 			let violated: ('setup' | 'hold')[] | undefined;
+			if (name === 'status') {
+				const s = needProject();
+				if (s) {
+					const facts = runState(s).facts;
+					answerLocally(display, [], facts.length ? 'Latest saved runs (may predate edits)\n\n' + facts.map(r => `- **${r.label}** · ${r.status} · ${r.summary}`).join('\n') : 'No saved runs yet.');
+				}
+				return;
+			}
 			if (name === 'help') {
 				answerLocally(display, [], helpText());
 				return;
@@ -417,7 +426,7 @@ export function registerAssistant(services: StudioServices): void {
 				if (!module && ed) {
 					attach.push(fileAttachment(ed));
 				}
-			} else if (name === 'timing') {
+			} else if (name === 'timing' || name === 'slack') {
 				const s = needProject();
 				if (!s) {
 					return;
@@ -429,6 +438,10 @@ export function registerAssistant(services: StudioServices): void {
 				}
 				if (t.unchecked) {
 					answerLocally(display, [t.label], t.unchecked);
+					return;
+				}
+				if (name === 'slack') {
+					answerLocally(display, [t.label], t.text);
 					return;
 				}
 				attach.push(t);
@@ -466,7 +479,7 @@ export function registerAssistant(services: StudioServices): void {
 				attach.push(selection);
 				useSelectionTarget();
 			}
-			if (ed && opts.useFile !== false) {
+			if (ed && opts.useFile !== false && !(selection && coversFile(ed.document.offsetAt(ed.selection.start), ed.document.offsetAt(ed.selection.end), ed.document.getText().length, EDITOR_CHARS))) {
 				attach.push(fileAttachment(ed, selection ? EDITOR_CHARS / 2 : EDITOR_CHARS));
 			}
 			// A question about timing gets the facts /timing uses: from the run summaries alone qwen3:4b called a better
@@ -668,16 +681,44 @@ export function registerAssistant(services: StudioServices): void {
 		await vscode.commands.executeCommand(`${VIEW}.focus`);
 	};
 
-	/** ollama create tapeout from the bundled Modelfile, in a terminal so the progress shows; Flip re-probes after. */
-	const installFlipModel = async () => {
-		if (!bundled) {
-			vscode.window.showInformationMessage(`This build of Silicon Studio does not ship ${FLIP_MODEL}.`);
+	let installing = false;
+	const installFlipModel = async (name: typeof CORE | typeof BOLT = BOLT) => {
+		const { endpoint } = settings();
+		if (!bundled || remoteHost(endpoint)) {
+			vscode.window.showInformationMessage('Install Tapeout from a bundled Studio build connected to local Ollama.');
 			return;
 		}
-		const t = vscode.window.createTerminal({ name: `Flip · install ${FLIP_MODEL}`, iconPath: new vscode.ThemeIcon('silicon-flip'), cwd: path.dirname(bundled) });
-		t.show();
-		t.sendText(`ollama create ${FLIP_MODEL} -f Modelfile`);
-		setTimeout(() => probe(), 20_000);
+		if (installing) {
+			return;
+		}
+		installing = true;
+		try {
+			await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Installing ' + name, cancellable: true }, async (progress, token) => {
+				const controller = new AbortController();
+				const listener = token.onCancellationRequested(() => controller.abort());
+				let previous = 0;
+				try {
+					await installTapeout(name, path.dirname(bundled), context.globalStorageUri.fsPath, endpoint, controller.signal, bytes => {
+						if (bytes - previous > 10000000) {
+							progress.report({ message: Math.floor(bytes / 1e6) + ' MB downloaded' });
+							previous = bytes;
+						}
+					});
+				} finally {
+					listener.dispose();
+				}
+			});
+			if (settings().endpoint === endpoint) {
+				await vscode.workspace.getConfiguration('siliconStudio.ai').update('model', name, vscode.ConfigurationTarget.Global);
+				await probe();
+			}
+		} catch (e) {
+			if (e.name !== 'AbortError') {
+				vscode.window.showErrorMessage('Could not install ' + name + '. ' + e.message.slice(0, 400));
+			}
+		} finally {
+			installing = false;
+		}
 	};
 
 	const selectModel = async () => {
@@ -691,27 +732,42 @@ export function registerAssistant(services: StudioServices): void {
 		}
 		const current = pickModel(models.map(m => m.name), s.model);
 		const gb = (b: number) => `${(b / 1e9).toFixed(1)} GB`;
-		type Item = vscode.QuickPickItem & { value?: string };
-		const items: Item[] = [
-			{ label: '$(sparkle) Automatic', description: s.model ? '' : `now ${current ?? 'none'}`, detail: `Prefer ${FLIP_MODEL} (Flip's own model), then qwen3:4b-instruct and other installed chat models`, value: '' },
-			{ label: '', kind: vscode.QuickPickItemKind.Separator },
-			...models.map(m => ({
-				label: `${m.name === current ? '$(check)' : '$(blank)'} ${m.name}`,
-				description: [m.parameterSize, m.family, m.quantization].filter(Boolean).join(' · '),
-				detail: gb(m.size),
-				value: m.name,
-			})),
-		];
-		if (bundled && !models.some(x => x.name.startsWith(FLIP_MODEL))) {
-			items.push({ label: `$(cloud-download) Install ${FLIP_MODEL}…`, detail: "Flip's own model, fine-tuned for Silicon Studio (ships with this build)", value: FLIP_MODEL, install: true } as Item);
-		} else if (!models.length) {
-			items.push({ label: `$(cloud-download) Pull ${DEFAULT_PULL}…`, detail: 'No chat model is installed yet', value: undefined });
+		type Item = vscode.QuickPickItem & { value?: string; install?: typeof CORE | typeof BOLT };
+		const items: Item[] = [];
+		const paired = new Set<string>();
+		for (const name of [BOLT, CORE] as const) {
+			const installed = models.find(m => m.name === name || m.name === name + ':latest');
+			if (!installed && (!bundled || remoteHost(s.endpoint))) {
+				continue;
+			}
+			const bolt = name === BOLT;
+			if (installed) {
+				paired.add(installed.name);
+			}
+			items.push({
+				label: (installed ? installed.name === current ? '$(check) ' : '' : '$(cloud-download) Install ') + (bolt ? 'Tapeout Bolt' : 'Tapeout Core'),
+				description: bolt ? '1.7B · Fast' : '4B · Advanced',
+				detail: (bolt ? 'Quick RTL and report questions' : 'Deeper design and verification questions') + ' · ' + (installed ? gb(installed.size) : bolt ? 'Included in Studio' : 'Download 2.5 GB from GitHub'),
+				value: installed?.name, install: installed ? undefined : name,
+			});
+		}
+		items.push({ label: 'Automatic', description: s.model ? '' : 'now ' + (current ?? 'none'), detail: 'Prefer Bolt, then Core, then other installed models', value: '' });
+		items.push({ label: 'Other Ollama models', kind: vscode.QuickPickItemKind.Separator });
+		for (const m of models.filter(m => !paired.has(m.name))) {
+			items.push({ label: (m.name === current ? '$(check) ' : '') + m.name, description: [m.parameterSize, m.family, m.quantization].filter(Boolean).join(' · '), detail: gb(m.size), value: m.name });
+		}
+		if (!models.length && !bundled) {
+			items.push({ label: 'Pull ' + DEFAULT_PULL, value: undefined });
 		}
 		const pick = await vscode.window.showQuickPick(items, { title: "Flip's Model", placeHolder: `Ollama at ${s.endpoint}`, matchOnDescription: true });
 		if (!pick) {
 			return;
 		}
-		if (pick.value === undefined || (pick as Item & { install?: boolean }).install) {
+		if (pick.install) {
+			await installFlipModel(pick.install);
+			return;
+		}
+		if (pick.value === undefined) {
 			await onMessage({ type: 'pullModel', model: pick.value });
 			return;
 		}
@@ -761,7 +817,7 @@ export function registerAssistant(services: StudioServices): void {
 			await send('/explain');
 		}),
 		vscode.commands.registerCommand('siliconStudio.ai.selectModel', selectModel),
-		vscode.commands.registerCommand('siliconStudio.ai.installModel', installFlipModel),
+		vscode.commands.registerCommand('siliconStudio.ai.installModel', selectModel),
 		vscode.commands.registerCommand('siliconStudio.ai.ask', async (arg?: { prompt?: unknown; context?: unknown; title?: unknown }) => {
 			if (typeof arg?.prompt !== 'string' || !arg.prompt.trim()) {
 				return;

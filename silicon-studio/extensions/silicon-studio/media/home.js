@@ -245,6 +245,7 @@
 		return h('section', { class: 'hm-start', 'aria-label': 'Start' },
 			tile('add', 'New Project…', 'From your Verilog or an example', () => run('siliconStudio.newProject'), !p),
 			tile('folder-opened', 'Open Folder…', 'Any folder with a silicon.json', () => run('workbench.action.files.openFolder')),
+			tile('book', 'Silicon Learn', 'Continue the 12 hands-on tasks', () => run('siliconStudio.lesson')),
 			tile('circuit-board', 'Open Cockpit', p ? (state.running ? `${p.name} · job running` : `Continue with ${p.name}`) : 'Run lint, sim, synthesis, P&R', () => run('siliconStudio.openCockpit'), !!p),
 			tile('sparkle', 'Ask Flip', 'Chat with your on-device AI', () => run('siliconStudio.ai.focus'), false, keys([mod, 'L'])),
 		);

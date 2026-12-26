@@ -1,3 +1,5 @@
+See [Tapeout Bolt and Core](CORE.md) for the Mac 1.141.7 model options. The following record describes the original training of Bolt.
+
 # Tapeout: Flip's own model
 
 **Tapeout** (`tapeout` in Ollama) is Silicon Studio's chip-design model: a 1.7B-parameter model built on the

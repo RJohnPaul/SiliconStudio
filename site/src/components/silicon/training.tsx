@@ -28,9 +28,9 @@ export function Training() {
     <section id="training" className="bg-background-6 py-16 md:py-24 lg:py-32">
       <div className="main-container space-y-12 md:space-y-16">
         <SectionHeading
-          title="Trained on designs that work,"
-          accent="not on scraped answers."
-          text="No answer in the data was written by a closed model. General Verilog answers come from a local Apache-2.0 model and are kept only when their code compiles."
+          title="How we trained"
+          accent="Tapeout Bolt."
+          text="Bolt uses generated designs and tool-checked examples. Core uses a separate, smaller set of chip-design instructions."
         />
 
         <div className="relative">

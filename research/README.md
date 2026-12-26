@@ -19,3 +19,12 @@ For a source checkout, compile the extension first with the TypeScript compiler 
     python3 research/archive.py
 
 The downloadable archive already contains the JavaScript, Rust source and WebAssembly needed to run the comparison.
+
+## Flip experiments
+
+Run from the repository root with the Studio extension compiled and Node 24. The scripts in flip-experiments.zip overlay the research directory and require the matching checkout. For routing, install rustc and the wasm32-unknown-unknown target. For prompt replay, run Ollama locally with tapeout installed. Only the bundled PWM template files are sent to localhost. Check the recorded digest before comparing runs.
+
+    node research/router.mjs > router-run.json
+    node research/flip-context.mjs > context-run.json
+
+Times in router.json are microseconds per batch. Drop round zero per file in flip-context.json and take the median by compact flag. Server durations include generation and can reflect prompt caching. The saved round 2 evaluation summary and testbench audit are historical data, separate from this replay.

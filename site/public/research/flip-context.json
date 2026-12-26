@@ -1,0 +1,222 @@
+{
+  "cpu": "Apple M2 Max",
+  "digest": "1e883bb3f8cac112a937bcaf1b993d1c3563450938b087ad9807aa9361b0af8b",
+  "samples": [
+    {
+      "name": "pwm",
+      "round": 0,
+      "compact": false,
+      "tokens": 899,
+      "prefillMs": 343.72,
+      "totalMs": 1534.635625,
+      "answer": "The selected code is the module body: `pwm #(`...)` is the top-level module.\n\n```verilog"
+    },
+    {
+      "name": "pwm",
+      "round": 0,
+      "compact": true,
+      "tokens": 643,
+      "prefillMs": 23.339,
+      "totalMs": 77.518166,
+      "answer": "The module name is `pwm`."
+    },
+    {
+      "name": "pwm",
+      "round": 1,
+      "compact": true,
+      "tokens": 643,
+      "prefillMs": 7.156,
+      "totalMs": 59.107083,
+      "answer": "The module name is `pwm`."
+    },
+    {
+      "name": "pwm",
+      "round": 1,
+      "compact": false,
+      "tokens": 899,
+      "prefillMs": 112.785,
+      "totalMs": 258.274959,
+      "answer": "The selected code is the module body: `pwm #(`...)` is the top-level module.\n\n```verilog"
+    },
+    {
+      "name": "pwm",
+      "round": 2,
+      "compact": false,
+      "tokens": 899,
+      "prefillMs": 7.238,
+      "totalMs": 152.953125,
+      "answer": "The selected code is the module body: `pwm #(`...)` is the top-level module.\n\n```verilog"
+    },
+    {
+      "name": "pwm",
+      "round": 2,
+      "compact": true,
+      "tokens": 643,
+      "prefillMs": 14.976,
+      "totalMs": 71.418709,
+      "answer": "The module name is `pwm`."
+    },
+    {
+      "name": "pwm",
+      "round": 3,
+      "compact": true,
+      "tokens": 643,
+      "prefillMs": 6.173,
+      "totalMs": 58.349541,
+      "answer": "The module name is `pwm`."
+    },
+    {
+      "name": "pwm",
+      "round": 3,
+      "compact": false,
+      "tokens": 899,
+      "prefillMs": 113.843,
+      "totalMs": 260.071167,
+      "answer": "The selected code is the module body: `pwm #(`...)` is the top-level module.\n\n```verilog"
+    },
+    {
+      "name": "counter",
+      "round": 0,
+      "compact": false,
+      "tokens": 646,
+      "prefillMs": 111.165,
+      "totalMs": 265.698084,
+      "answer": "The selected code is from `rtl/counter.v`, and the module it shows is `counter`.\n\n```verilog\n"
+    },
+    {
+      "name": "counter",
+      "round": 0,
+      "compact": true,
+      "tokens": 516,
+      "prefillMs": 14.494,
+      "totalMs": 60.011208,
+      "answer": "The module name is `counter`."
+    },
+    {
+      "name": "counter",
+      "round": 1,
+      "compact": true,
+      "tokens": 516,
+      "prefillMs": 6.129,
+      "totalMs": 49.770875,
+      "answer": "The module name is `counter`."
+    },
+    {
+      "name": "counter",
+      "round": 1,
+      "compact": false,
+      "tokens": 646,
+      "prefillMs": 66.617999,
+      "totalMs": 206.739542,
+      "answer": "The selected code is from `rtl/counter.v`, and the module it shows is `counter`.\n\n```verilog\n"
+    },
+    {
+      "name": "counter",
+      "round": 2,
+      "compact": false,
+      "tokens": 646,
+      "prefillMs": 6.286,
+      "totalMs": 146.412833,
+      "answer": "The selected code is from `rtl/counter.v`, and the module it shows is `counter`.\n\n```verilog\n"
+    },
+    {
+      "name": "counter",
+      "round": 2,
+      "compact": true,
+      "tokens": 516,
+      "prefillMs": 14.929,
+      "totalMs": 62.165542,
+      "answer": "The module name is `counter`."
+    },
+    {
+      "name": "counter",
+      "round": 3,
+      "compact": true,
+      "tokens": 516,
+      "prefillMs": 6.382,
+      "totalMs": 51.621833,
+      "answer": "The module name is `counter`."
+    },
+    {
+      "name": "counter",
+      "round": 3,
+      "compact": false,
+      "tokens": 646,
+      "prefillMs": 67.783,
+      "totalMs": 212.385916,
+      "answer": "The selected code is from `rtl/counter.v`, and the module it shows is `counter`.\n\n```verilog\n"
+    },
+    {
+      "name": "comparator",
+      "round": 0,
+      "compact": false,
+      "tokens": 563,
+      "prefillMs": 79.32,
+      "totalMs": 201.993708,
+      "answer": "The selected code comes from `rtl/comparator.v`, and its module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 0,
+      "compact": true,
+      "tokens": 475,
+      "prefillMs": 13.798,
+      "totalMs": 65.175083,
+      "answer": "The module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 1,
+      "compact": true,
+      "tokens": 475,
+      "prefillMs": 6.438,
+      "totalMs": 55.7115,
+      "answer": "The module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 1,
+      "compact": false,
+      "tokens": 563,
+      "prefillMs": 57.431,
+      "totalMs": 179.118709,
+      "answer": "The selected code comes from `rtl/comparator.v`, and its module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 2,
+      "compact": false,
+      "tokens": 563,
+      "prefillMs": 6.8,
+      "totalMs": 127.486375,
+      "answer": "The selected code comes from `rtl/comparator.v`, and its module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 2,
+      "compact": true,
+      "tokens": 475,
+      "prefillMs": 13.507,
+      "totalMs": 64.390583,
+      "answer": "The module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 3,
+      "compact": true,
+      "tokens": 475,
+      "prefillMs": 6.379,
+      "totalMs": 54.480917,
+      "answer": "The module name is `comparator`."
+    },
+    {
+      "name": "comparator",
+      "round": 3,
+      "compact": false,
+      "tokens": 563,
+      "prefillMs": 54.675,
+      "totalMs": 172.884375,
+      "answer": "The selected code comes from `rtl/comparator.v`, and its module name is `comparator`."
+    }
+  ]
+}

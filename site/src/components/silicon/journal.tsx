@@ -4,7 +4,7 @@ import { studies } from '../docs/studies';
 import { guides, url } from '../docs/guides';
 
 export function Journal({ index = false }: { index?: boolean }) {
-  const Title = index ? 'h1' : 'h2';
+  const Title = 'h2';
   return (
     <section
       id="research"

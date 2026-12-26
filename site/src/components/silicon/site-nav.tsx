@@ -13,10 +13,10 @@ const links = [
   { href: '#examples', label: 'Examples' },
   { href: '#flow', label: 'Flow' },
   { href: '#flip', label: 'Flip' },
-  { href: '#gamify', label: 'Gamify' },
+  { href: '/learn', label: 'Learn' },
 
   { href: '/docs', label: 'Docs' },
-  { href: '#research', label: 'Research' },
+  { href: '/research', label: 'Research' },
 ];
 
 const REPO = 'https://github.com/RJohnPaul/SiliconStudio';
@@ -77,7 +77,7 @@ const SiteNav = () => {
             className="size-8 rounded-full"
             priority
           />
-          <span className="font-manrope hidden min-[370px]:inline text-tagline-2 font-semibold whitespace-nowrap text-white">
+          <span className="font-manrope hidden min-[420px]:inline text-tagline-2 font-semibold whitespace-nowrap text-white">
             Silicon Studio
           </span>
         </a>
@@ -102,7 +102,8 @@ const SiteNav = () => {
         </ul>
 
         <div className="flex items-center gap-1.5">
-          <Link className="px-2 text-sm font-medium text-white lg:hidden" href="/docs">Docs</Link>
+          <Link className="px-1 text-sm font-medium text-white lg:hidden" href="/learn">Learn</Link>
+          <Link className="hidden px-2 text-sm font-medium text-white min-[480px]:block lg:hidden" href="/docs">Docs</Link>
           <a
             href={REPO}
             target="_blank"

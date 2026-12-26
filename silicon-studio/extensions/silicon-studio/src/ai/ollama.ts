@@ -3,6 +3,8 @@
  *  (POST /api/chat, NDJSON). No vscode import, so Node scripts and tests can load it from out/.
  *--------------------------------------------------------------------------------------------*/
 
+import { BOLT, CORE } from './tapeout';
+
 export interface ModelInfo {
 	name: string;
 	/** bytes on disk */
@@ -31,10 +33,10 @@ export class OllamaError extends Error {
 }
 
 /** Flip's own model: Qwen3-1.7B fine-tuned for Silicon Studio, shipped in models/flip and installed with `ollama create`. */
-export const FLIP_MODEL = 'tapeout';
+export const FLIP_MODEL = BOLT;
 
 /** Preferred chat models when none is configured, in order (prefixes of the model name). */
-export const MODEL_PREFERENCE = [FLIP_MODEL, 'qwen3:4b-instruct', 'qwen3', 'qwen2.5-coder', 'llama3.1', 'llama3.2', 'mistral', 'phi3'];
+export const MODEL_PREFERENCE = [FLIP_MODEL, CORE, 'tapeout', 'qwen3:4b-instruct', 'qwen3', 'qwen2.5-coder', 'llama3.1', 'llama3.2', 'mistral', 'phi3'];
 export const DEFAULT_PULL = 'qwen3:4b-instruct';
 
 const base = (endpoint: string) => endpoint.replace(/\/+$/, '');
@@ -222,7 +224,7 @@ async function stream(req: ChatRequest, alive: () => void): Promise<{ answer: st
 				model: req.model,
 				messages: req.messages,
 				stream: true,
-				options: { temperature: req.temperature, num_ctx: req.numCtx, num_predict: req.model.split(':')[0] === FLIP_MODEL ? 2048 : undefined },
+				options: { temperature: req.temperature, num_ctx: req.numCtx, num_predict: [FLIP_MODEL, CORE, 'tapeout'].includes(req.model.split(':')[0]) ? 2048 : undefined },
 			}),
 			signal: req.signal,
 		});

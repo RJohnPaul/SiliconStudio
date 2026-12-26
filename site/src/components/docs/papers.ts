@@ -5,6 +5,36 @@ const root =
   'https://github.com/RJohnPaul/SiliconStudio/blob/v1.141.6/silicon-studio/extensions/silicon-studio/';
 const notes = 'https://computationstructures.org/notes/';
 const citations = {
+  pair: ['All twenty answers and generation samples', '/research/tapeout-pair.json'],
+  transfer: ['Eight follow-up transcripts and rubric', '/research/core-probes.json'],
+  coreTraining: [
+    'Training instructions and pinned model digest',
+    'https://github.com/RJohnPaul/SiliconStudio/blob/v1.141.7/silicon-studio/extensions/silicon-studio/flip-model/CORE.md',
+  ],
+  coreQwen: [
+    'Qwen3-4B-Instruct-2507 model card',
+    'https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507',
+  ],
+  summary: ['Round 2 evaluation totals', '/research/tapeout-summary.json'],
+  training: ['Training and split record', root + 'flip-model/README.md'],
+  evaluation: ['Studio evaluation harness', root + 'flip-model/eval/eval.js'],
+  card: [
+    'Anthropic · Opus 4.7 system card, reporting reference',
+    'https://www-cdn.anthropic.com/files/4zrzovbb/website/037f06850df7fbe871e206dad004c3db5fd50340.pdf',
+  ],
+  failures: ['Testbench failure stages', '/research/testbench-audit.json'],
+  verilogeval: ['Liu et al. · VerilogEval', 'https://arxiv.org/abs/2309.07544'],
+  chatApi: ['Ollama · Chat API', 'https://docs.ollama.com/api/chat'],
+  contextRun: ['Tapeout prompt replay samples', '/research/flip-context.json'],
+  routerRun: ['Routing latency samples', '/research/router.json'],
+  scripts: ['Experiment scripts', '/research/flip-experiments.zip'],
+  zed: ['Zed extension development', 'https://zed.dev/docs/extensions/developing-extensions'],
+  lapce: ['Lapce editor source', 'https://github.com/lapce/lapce'],
+  packaging: [
+    'TSMC · CoWoS packaging',
+    'https://3dfabric.tsmc.com/english/dedicatedFoundry/technology/cowos.htm',
+  ],
+  extrusion: ['KLayout · 2.5D view', 'https://www.klayout.de/doc/about/25d_view.html'],
   power: [
     'Computation Structures · CMOS dynamic power',
     'https://computationstructures.org/videos/tradeoffs/lecture.pdf#page=5',
@@ -81,7 +111,8 @@ export type Paper = Guide & {
   question: string;
   answer: string;
 };
-const architecture = 'Inside Studio',
+const flipTrack = 'Flip research',
+  architecture = 'Inside Studio',
   learning = 'Teaching & learning',
   access = 'Open tools in class',
   electrical = 'Electrical engineering',
@@ -124,6 +155,222 @@ function paper(
 }
 
 export const papers: Paper[] = [
+  {
+    ...paper(
+      flipTrack,
+      'bolt-core',
+      'Tapeout Bolt and Core · A two-model system card',
+      'In a local M2 Max trial, Bolt generated 129 tokens per second and Core generated 42. Core returned the correct short answer on 13 of 20 new questions. We publish the prompts and every response.',
+      ['pair', 'transfer', 'coreTraining', 'coreQwen'],
+      'flip',
+      'Did this experiment establish that fine-tuning made Core more accurate than the original 4B model?',
+      'No. The two 4B systems passed the same 13 questions. Training loss and answer accuracy measure different things.',
+      [
+        'Choosing a model',
+        'Bolt is the original round 2 Tapeout 1.7B under a new name. It suits low-latency work with supplied report facts. Core adapts a 4B instruction model for broader design questions. Studio 1.141.7 for Apple Silicon includes Bolt and downloads Core on request. Both run through local Ollama. Use /help to see supported commands.',
+      ],
+      [
+        'How Core was trained',
+        'We recovered floating-point weights from the Q4_K_M version of Qwen3-4B-Instruct-2507, trained a rank-eight adapter in the final six transformer blocks, merged the changes and quantized again. The adapter adjusted 1,400,832 parameters in the query, value, output and MLP down projections. Requantization can change weights elsewhere too.',
+      ],
+      [
+        'Data and validation',
+        'Ten generated patterns cover timing, constraints, saved results, DRC and LVS, enabled registers, testbench faults and clock-domain crossings. Twelve numeric variations per pattern gave 120 examples. We made two passes with 60 optimizer updates. Loss on 20 other numeric variations fell from 4.821 to 1.790. Repeated answers make this a template-fitting check. It cannot predict performance on unfamiliar RTL.',
+      ],
+      [
+        'Paired generation test',
+        'We tested each installed model on one Apple M2 Max using the Studio system prompt, a 4,096-token context, temperature zero and seed seven. Each generated 128 tokens four times on a request for a long flow explanation. We report median decode throughput after dropping the first run. Load time, prompt processing and interface latency are excluded.',
+        'Model                Tokens/s   Exact answers\nBolt 1.7B               128.6            0/20\nCore 4B                  41.7           13/20\nQwen3 4B Instruct        39.7           13/20',
+      ],
+      [
+        'What counts as a correct answer',
+        'We asked for a single value or term on twenty new digital design questions with a 48-token limit. The grader tolerates simple formatting and case changes. Bolt added explanations even when it gave the right value. Reading the answers manually, seven contain the requested correct conclusion, including the Gray code and LFSR items. That count ignores reasoning quality. Its zero exact matches reflect both format and factual errors. The original 104/121 score used a different suite.',
+      ],
+      [
+        'Failure cases',
+        'Both 4B models missed the same seven exact answers. Core returned a positive value for negative setup slack and confused blocking and nonblocking assignments. In eight follow-up prompts, six Core replies and two Bolt replies contained the target terms. Term matching can accept a wrong explanation. Neither model reliably recalled /status or /slack. Type those commands directly to read the saved results.',
+      ],
+      [
+        'Limits and next checks',
+        'This is a small, single-host comparison with fixed prompt ordering. It does not establish a gain over the 4B base or measure full testbench generation. Run simulation, lint and formal checks on generated code. Recheck stale timing after edits. Keep tool reports as the source of design measurements.',
+      ]
+    ),
+    kind: 'System card',
+  },
+
+  {
+    ...paper(
+      flipTrack,
+      'tapeout-card',
+      'Tapeout 1.7B · Round 2 model card',
+      'Flip’s local language model passed 104 of 121 checks. The task breakdown explains when to trust a report summary and where to insist on a tool run.',
+      ['summary', 'training', 'evaluation', 'card'],
+      'flip',
+      'Can an 86% suite score predict whether a generated testbench will work?',
+      'The aggregate weights each case equally. All eight testbench cases failed, while timing accounts for 38 successes.',
+      [
+        'Intended use',
+        'Tapeout assists an RTL designer inside Silicon Studio. It can explain supplied facts, draft changes and suggest verification steps. A separate classifier retrieves reports. The user still needs to check the run ID, reproduce a failure and verify edits with the appropriate engine. This report covers the saved round 2 evaluation from December 12, 2026.',
+      ],
+      [
+        'Model and data',
+        'The training record describes a Qwen3-1.7B base with a low-rank adapter, converted to Q4_K_M for local Ollama use. The corpus contains 613 designs across twenty families. The split held back 99 designs including the Johnson, Gray, PWM and comparator families. Related examples can still share generator patterns, coding style and instructions.',
+      ],
+      [
+        'Training accounting',
+        'The generator produced 7,982 training and 416 validation examples. The 2,048-token filter retained 7,256 and 386 respectively. The training log records 907 updates on an M2 Max. A lower validation loss on these examples cannot establish behavior on a new project.',
+      ],
+      [
+        'Evaluation by task',
+        'The harness combines fixed probes with tasks built from held-out designs. The timing checker examines reported numbers, verdicts and suggested fixes. The code tasks exercise tools such as Icarus and Yosys. A passed explanation check offers weaker evidence than an executable proof.',
+        'Timing       38/38    Path          1/1\nExplanation  13/13    Refusal       7/7\nSynthesis      6/6    Lint          6/6\nInstance       6/6    Constraints   6/7\nEdit           6/7    Fix           5/7\nWrite RTL      5/6    Assertions    4/7\nHow-to         1/2    Testbench     0/8',
+      ],
+      [
+        'What the headline hides',
+        'Removing timing leaves 66 passes in 83 cases, or 79.5%. Each of the eight testbench cases contributes as much to the total as one simple timing question. A team generating verification code should evaluate its own task mix. The older 4B baseline used different generated designs, so the historical scores cannot isolate the effect of model choice.',
+      ],
+      [
+        'Operational limits',
+        'One failed how-to case referenced an unknown command. Verify menu entries before acting. Keep an independent reference for generated code and run it against deliberate faults. The saved suite does not measure proprietary PDK coverage, large projects, adversarial inputs or fabrication readiness.',
+      ]
+    ),
+    kind: 'Model card',
+  },
+  {
+    ...paper(
+      flipTrack,
+      'testbench-audit',
+      'Why eight generated testbenches failed',
+      'A stage-by-stage audit of Flip’s testbench results separates missing code, compile failures and the behavior we never got to measure.',
+      ['failures', 'evaluation', 'verilogeval'],
+      'counter',
+      'Would a testbench that passes on both a correct counter and a broken counter qualify?',
+      'It cannot distinguish the chosen defect. Check that the mutation changes observable behavior, then strengthen the stimulus or oracle.',
+      [
+        'Scope',
+        'We classified each saved round 2 testbench failure by the first stage the evaluator could not complete. The unit is one generation. Four cases had no extractable testbench block. Four supplied code that failed compilation. No case reached a successful behavioral check.',
+      ],
+      [
+        'Format failures',
+        'The fixed Johnson probe and the binary counter, comparator and ring counter examples lacked an extractable block. A missing block can reflect truncation or a format mismatch. The recorded label alone cannot distinguish those causes. Preserve the raw response and stop reason on a rerun.',
+      ],
+      [
+        'Compile failures',
+        'The PWM probe, accumulator, Johnson and multiplexer cases failed at compilation. Diagnostics include syntax errors and literal forms rejected by the selected language mode. Record the compiler version, dialect and exact command alongside the generated file. Switching modes after seeing an error changes the benchmark.',
+      ],
+      [
+        'A useful acceptance test',
+        'For a counter, drive reset across an active edge, enable counting and then hold enable low. Compare every sampled value with an independent reference. Repeat with a mutant that counts through the disabled interval. A correct test should reject the mutant and accept the original.',
+      ],
+      [
+        'Next evaluation',
+        'Freeze the eight inputs and add fresh designs. Compare a constrained response format with the original at the same token budget. Publish extraction, compilation, simulation and mutant detection separately. VerilogEval motivates functional evaluation, but these private probes have a different task definition and no shared leaderboard score.',
+      ]
+    ),
+    kind: 'Failure analysis',
+  },
+  {
+    ...paper(
+      flipTrack,
+      'context-cost',
+      'What does a duplicate RTL file cost?',
+      'A local Tapeout experiment measured prompt size and latency when the editor supplied a whole-file selection twice.',
+      ['contextRun', 'chatApi', 'pwm', 'scripts'],
+      'flip',
+      'Should a partial selection suppress the file attachment?',
+      'No. Definitions outside the selection may matter. A clipped selection can also omit relevant context.',
+      [
+        'Intervention',
+        'For ordinary chat with both file and selection enabled, the original request appended a selected block and its file. The revised path omits the file only when the selection spans the entire document and fits the selection limit. It preserves the selection label and edit target. The file’s relative path can disappear, which matters for duplicate filenames.',
+      ],
+      [
+        'Method',
+        'We replayed the same module-name question using the Studio system prompt, three PWM template files and a local Tapeout digest recorded in the samples. Temperature was zero, context 4,096 tokens and generation capped at 24 tokens. Each file ran four pairs in alternating order on an M2 Max. We discarded its first pair.',
+      ],
+      [
+        'Results',
+        'Across nine retained calls per condition, the median prompt shrank from 646 to 516 tokens. Each compact answer contained the correct module name. Both variants added prose despite the request for a single identifier.',
+        'File         Original   Compact   Saved\npwm.v             899       643     256\ncounter.v         646       516     130\ncomparator.v      563       475      88',
+      ],
+      [
+        'Reading latency',
+        'Median server duration moved from 179.1 to 58.3 ms. Repeated prefixes permit cache reuse and the shorter answers also require fewer decode steps. These timings combine those effects. Token counts give the clearest evidence for this edit. No training weights changed.',
+      ],
+      [
+        'Deployment boundary',
+        'For saved run summaries, /status reads Studio records directly. For timing facts, /slack uses the existing timing attachment. These requests avoid generation entirely. Use /timing for a model explanation. Always check for stale results after editing RTL.',
+      ]
+    ),
+    kind: 'Inference experiment',
+  },
+  {
+    ...paper(
+      architecture,
+      'rust-router',
+      'Does a Rust helper speed up Flip?',
+      'We compared three ways to run the learned report selector on Apple Silicon, including the cost of crossing the process boundary.',
+      ['routerRun', 'scripts', 'zed', 'lapce'],
+      'flip',
+      'What does a faster batch of 800 questions predict about typing latency?',
+      'Very little. One interactive question rarely creates a batch, and editor rendering runs outside the measured path.',
+      [
+        'Workload',
+        'The driver uses the compiled extension and generates a Rust lookup table from its eight weight columns. Eight short questions exercise the learned branch. The larger batch repeats the same questions 100 times. The harness checks every output against Studio. This covers a narrow English sample.',
+      ],
+      [
+        'Measurement',
+        'Node 24.21.0 ran the Studio module and a preloaded Rust WebAssembly module. An optimized native Rust helper read a batch over standard input and exited. We included its launch and output transfer. Each row reports median microseconds per entire batch after three warmups and 21 samples. Compilation and WebAssembly initialization were excluded.',
+        'Questions    Studio    Rust Wasm   Rust CLI\n        1      8.88         8.62    1785.96\n        8     27.33        25.50    1808.83\n      800    995.29       789.21    3627.87',
+      ],
+      [
+        'Interpretation',
+        'At one question the gap between the two resident implementations was about a quarter of a microsecond. The isolated process lost at every size. The native helper implements the learned branch only. Its launch penalty says little about a persistent native editor. The preloaded module saved about 0.21 ms on 800 questions.',
+      ],
+      [
+        'Editor options',
+        'Zed exposes a Rust and WebAssembly extension interface. Lapce uses Rust and GPU rendering. Studio depends on VS Code tree views, webviews, diagnostics and job commands. Each host would require an integration port. Neither editor was timed here.',
+      ],
+      [
+        'Release decision',
+        'Retain Electron for the current build. A release comparison needs the same workspace, extension features, EDA binaries and model, with paired cold starts, edit latency, peak memory, report rendering and full project runs. Require identical results before comparing performance.',
+      ]
+    ),
+    kind: 'Performance study',
+  },
+  {
+    ...paper(
+      chip,
+      'package-interfaces',
+      'Where a metal stack ends and a package begins',
+      'Trace an eight-lane interface across two dies and distinguish the evidence available from a layout extrusion and a package model.',
+      ['packaging', 'extrusion'],
+      'chiplets',
+      'Can an apparent overlap in a top view establish electrical continuity?',
+      'No. Check the layer pair and connecting feature, then verify extracted connectivity against the intended netlist.',
+      [
+        'Two scales',
+        'In a chip layout, a via connects conductors on different routing layers. In a chiplet assembly, a signal also crosses die contacts and package wiring. TSMC describes interposer approaches that place logic and high-bandwidth memory on a shared carrier. Our teaching geometry abstracts those interfaces.',
+      ],
+      [
+        'A counting experiment',
+        'Lift the dies in the lab and trace each gold line between its endpoints. Eight independent point-to-point lanes require sixteen signal contacts. Remove one endpoint and seven complete lanes remain. A top view can still show eight unbroken traces.',
+      ],
+      [
+        'A capacity bound',
+        'Assume one bit per lane per transfer and two billion transfers per second. Eight lanes deliver at most 16 Gbit/s before overhead. Seven provide 14 Gbit/s if the protocol supports narrowing. A fixed-width link may fail initialization instead. These are arithmetic examples, independent of any commercial package specification.',
+      ],
+      [
+        'What a viewer can verify',
+        'KLayout’s 2.5D viewer extrudes selected layers using supplied heights. This helps inspect relative positions. It cannot reconstruct manufacturing topography from a polygon file. Our package model uses exaggerated heights and omits power, ground, thermals and internal memory vias.',
+      ],
+      [
+        'From inspection to signoff',
+        'Inspect the bump map for lane order, match package nets to die ports, then check continuity in extracted data. Timing and signal integrity require parasitic information. Thermal conclusions require material properties, power maps and boundary conditions. The teaching scene supplies none of those inputs.',
+      ]
+    ),
+    kind: '3D design note',
+  },
+
   paper(
     architecture,
     'idea',
@@ -809,7 +1056,7 @@ export const papers: Paper[] = [
       : 'The period shrinks from 256 to 64 clocks, so repetition frequency rises by a factor of four.',
   })),
 ];
-export const tracks = [architecture, learning, access, electrical, chip, experiments];
+export const tracks = [flipTrack, architecture, learning, access, electrical, chip, experiments];
 export const library: Guide = {
   slug: 'research',
   title: 'Research library',

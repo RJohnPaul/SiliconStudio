@@ -26,6 +26,7 @@ const COMMANDS: Record<string, (args: unknown) => unknown[] | undefined> = {
 	'workbench.action.showCommands': () => [],
 	'workbench.action.quickOpen': () => [],
 	'workbench.action.selectTheme': () => [],
+	'siliconStudio.lesson': () => [],
 	'siliconStudio.openCockpit': () => [],
 	'siliconStudio.ai.focus': () => [],
 	'siliconStudio.ai.selectModel': () => [],

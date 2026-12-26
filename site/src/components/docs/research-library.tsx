@@ -3,6 +3,7 @@ import { papers, tracks, type Paper } from './papers';
 import { guides, url } from './guides';
 
 const routes = [
+  ['Flip', 'bolt-core', 'testbench-audit', 'context-cost'],
   ['Students', 'noise-margin', 'setup-hold', 'alu-enumeration'],
   ['Educators', 'active-learning', 'free-lab', 'assessment'],
   ['Developers', 'execution', 'snapshots', 'flip-evidence'],

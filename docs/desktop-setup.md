@@ -1,4 +1,4 @@
-# Silicon Studio 1.141.6 desktop builds
+# Silicon Studio 1.141.7 for Mac and 1.141.6 for Windows
 
 The GitHub release uses stable filenames. Local builds include the version after Silicon-Studio. Both local installers live in `dist/` with a SHA-256 file beside each one. They bundle the editor, both platform libraries, six project choices, WebAssembly Yosys, and, when present at build time, the Tapeout model. End users do not need Node, npm or a source checkout.
 
@@ -20,7 +20,7 @@ The x64 Linux payload ran under emulation on an Apple Silicon host. Both PWM run
 
 Open `Silicon-Studio-arm64.dmg` and drag Silicon Studio to Applications. Use macOS 14 or newer for tool setup. The local build has an ad-hoc signature and lacks Apple notarization. macOS may require approval in Privacy & Security.
 
-Open **Set Up Tools** and select **Install Missing Engines**. Homebrew and Apple Command Line Tools are required for source builds. OpenROAD is bundled. The installer checks the simulation tools and the KLayout Python import. Review the terminal output and Engine Status after setup. Install and start Ollama for Flip, then choose **Install Flip’s Model**.
+Open **Set Up Tools** and select **Install Missing Engines**. Homebrew and Apple Command Line Tools are required for source builds. OpenROAD is bundled. The installer checks the simulation tools and the KLayout Python import. Review the terminal output and Engine Status after setup. Install and start Ollama for Flip, then choose **Choose Flip’s Model**. Install bundled Tapeout Bolt or download Tapeout Core. See [model setup](../silicon-studio/extensions/silicon-studio/flip-model/CORE.md).
 
 ## Try a design
 

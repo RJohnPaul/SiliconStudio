@@ -14,6 +14,10 @@ const exercises = [
     title: 'Predict the effect of skew',
     body: 'Add the detour and locate the affected sinks. For a same-edge hold check, a later capture clock can make hold harder to meet. For a next-edge setup check it can give the data more time. If the delayed branch drives the launching register instead, the effects reverse.',
   },
+  {
+    title: 'Count the interfaces',
+    body: 'Lift both dies and count the contacts at either end of each trace. Eight lanes use sixteen endpoints. Removing one contact breaks a lane even if its trace is intact. Inspect the assembled view again to see which features disappear under the dies.',
+  },
 ];
 export const visualGuides: Guide[] = models.map((m, i) => ({
   slug: m.slug,

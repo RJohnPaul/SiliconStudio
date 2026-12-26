@@ -32,6 +32,7 @@ exports.run = async () => {
 	if (failing !== 2500) { throw new Error('Unexpected Rust histogram result'); }
 	console.log('Rust timing kernel passed in the editor extension host');
 	await vscode.commands.executeCommand('siliconStudio.home');
+	await vscode.commands.executeCommand('siliconStudio.learn.focus');
 	await vscode.commands.executeCommand('siliconStudio.simulate');
 	await vscode.commands.executeCommand('siliconStudio.synthesize');
 };`);

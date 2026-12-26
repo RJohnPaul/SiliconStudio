@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 const root = realpathSync(process.argv[2]);
 const src = resolve(import.meta.dirname, '../extensions/silicon-studio');
-for (const dir of ['out', 'scripts', 'media']) {
+for (const dir of ['out', 'scripts', 'media', 'lessons']) {
 	for (const file of readdirSync(join(src, dir), { recursive: true })) {
 		const name = join(dir, file);
 		if (!statSync(join(src, name)).isFile() || file.endsWith('.map')) { continue; }
@@ -14,7 +14,7 @@ for (const dir of ['out', 'scripts', 'media']) {
 	}
 }
 for (const file of ['out/designs.js', 'out/extension.js', 'platforms/nangate45/platform.json', 'platforms/sky130hd/platform.json',
-	'templates/johnson/silicon.json', 'templates/pwm/silicon.json', 'resources/yowasp-runner.mjs', 'node_modules/@yowasp/yosys/gen/yosys.core.wasm']) {
+	'resources/tapeout/Core.Modelfile', 'resources/tapeout/LICENSE', 'templates/johnson/silicon.json', 'templates/pwm/silicon.json', 'resources/yowasp-runner.mjs', 'node_modules/@yowasp/yosys/gen/yosys.core.wasm']) {
 	assert(statSync(join(root, file)).size > 0, file);
 }
 const require = createRequire(join(root, 'package.json'));

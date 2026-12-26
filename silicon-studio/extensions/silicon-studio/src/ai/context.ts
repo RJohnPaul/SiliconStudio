@@ -175,3 +175,8 @@ export function cornerOf(liberty: string | undefined): string | undefined {
 	}
 	return liberty && /typ/i.test(liberty) ? 'typical' : undefined;
 }
+
+/** Skip the second attachment only if the selection already contains every character. */
+export function coversFile(start: number, end: number, length: number, limit: number): boolean {
+	return start === 0 && end === length && length <= limit;
+}

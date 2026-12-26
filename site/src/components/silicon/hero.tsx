@@ -28,7 +28,7 @@ export function Hero() {
           <div className="mb-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 lg:justify-start">
             <a href="https://github.com/RJohnPaul/SiliconStudio/releases/latest"
               className="font-ibm-plex-mono text-accent rounded-full border border-teal-300/25 bg-teal-300/5 px-3 py-1 text-xs hover:bg-teal-300/10">
-              Latest · v1.141.6 ↗
+              Mac · v1.141.7 ↗
             </a>
             <Link href="/docs/rust-study" className="group inline-flex items-center gap-2 text-sm text-white/75 hover:text-white">
               <Image src="/images/silicon/rust.svg" alt="" width={23} height={23}

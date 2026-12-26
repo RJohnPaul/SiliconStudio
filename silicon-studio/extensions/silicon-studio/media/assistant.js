@@ -396,8 +396,8 @@
 				h('div.fl-card-actions', null, h('button.fl-btn', { type: 'button', 'data-msg': 'enable' }, ic('debug-start'), 'Turn On Flip'), h('button.fl-btn.fl-secondary', { type: 'button', 'data-msg': 'settings' }, ic('settings-gear'), 'Settings')));
 		}
 		if (st === 'nomodel') {
-			return h('section.fl-card', null, h('h2', null, 'Flip needs a model'), h('p', null, S.ai.bundled ? 'Ollama is running. Install tapeout, Flip\'s own model: 1.7B parameters, fine-tuned for Silicon Studio, and it ships with this app (no download).' : 'Ollama is running but has no chat model yet. qwen3:4b-instruct (2.5 GB) is quick and good at Verilog.'),
-				h('div.fl-card-actions', null, h('button.fl-btn', { type: 'button', 'data-msg': 'pullModel' }, ic('cloud-download'), S.ai.bundled ? 'Install Flip\'s Model' : 'Pull a Model'), h('button.fl-btn.fl-secondary', { type: 'button', 'data-msg': 'retry' }, ic('refresh'), 'Retry')));
+			return h('section.fl-card', null, h('h2', null, 'Flip needs a model'), h('p', null, S.ai.bundled ? 'Ollama is running. Choose Tapeout Bolt (included, 1.7B) or Tapeout Core (optional download, 4B).' : 'Ollama is running but has no chat model yet. qwen3:4b-instruct (2.5 GB) is quick and good at Verilog.'),
+				h('div.fl-card-actions', null, h('button.fl-btn', { type: 'button', 'data-msg': S.ai.bundled ? 'selectModel' : 'pullModel' }, ic('cloud-download'), S.ai.bundled ? 'Choose Tapeout model' : 'Pull a Model'), h('button.fl-btn.fl-secondary', { type: 'button', 'data-msg': 'retry' }, ic('refresh'), 'Retry')));
 		}
 		return h('section.fl-card', null,
 			h('h2', null, 'Flip is asleep'),

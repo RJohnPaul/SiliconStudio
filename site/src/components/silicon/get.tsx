@@ -11,15 +11,16 @@ import {
   CopyIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import Image from 'next/image';
+
 import { type CSSProperties, useState } from 'react';
 import { DynamicButton } from './ui/dynamic-button';
 
-const latest = 'https://github.com/RJohnPaul/SiliconStudio/releases/latest/download';
+const downloads = 'https://github.com/RJohnPaul/SiliconStudio/releases/download';
 
 const platforms = [
   {
     name: 'Mac',
+    version: '1.141.7',
     icon: AppleLogoIcon,
     target: 'Apple Silicon · macOS 14+',
     file: 'Silicon-Studio-arm64.dmg',
@@ -28,6 +29,7 @@ const platforms = [
   },
   {
     name: 'Windows',
+    version: '1.141.6',
     icon: WindowsLogoIcon,
     target: 'Windows 11 x64 · AVX2 · WSL 2 preview',
     file: 'Silicon-Studio-Setup-x64.exe',
@@ -39,26 +41,28 @@ const platforms = [
 function Downloads() {
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-      {platforms.map(({ name, icon: Icon, file, target, note, label }, i) => (
+      {platforms.map(({ name, icon: Icon, file, target, note, label, version }, i) => (
         <RevealAnimation key={name} delay={0.1 + i * 0.1}>
           <div className="bg-background-5 flex h-full flex-col gap-5 rounded-[20px] border border-white/10 p-6 sm:p-8">
             <div className="flex items-center gap-4">
               <Icon size={40} weight="fill" aria-hidden className="text-accent shrink-0" />
               <div>
                 <h3 className="font-manrope text-xl font-medium">Silicon Studio for {name}</h3>
-                <p className="font-ibm-plex-mono mt-1 text-xs text-white/60">v1.141.6 · {target}</p>
+                <p className="font-ibm-plex-mono mt-1 text-xs text-white/60">
+                  v{version} · {target}
+                </p>
               </div>
             </div>
             <p className="text-tagline-2 flex-1 text-white/65">{note}</p>
             <div className="flex flex-wrap items-center gap-5">
               <a
-                href={`${latest}/${file}`}
+                href={`${downloads}/v${version}/${file}`}
                 className="font-manrope bg-accent rounded-full px-5 py-3 font-semibold text-black hover:brightness-110 active:scale-[.98]"
               >
                 {label}
               </a>
               <a
-                href={`${latest}/${file}.sha256`}
+                href={`${downloads}/v${version}/${file}.sha256`}
                 aria-label={`SHA-256 checksum for ${name}`}
                 className="font-ibm-plex-mono text-xs text-white/65 hover:text-white"
               >
@@ -144,12 +148,8 @@ export function Get() {
           The Mac build is ad-hoc signed. The unsigned Windows preview awaits native Windows
           validation.
         </p>
-        <a
-          className="mx-auto flex w-fit items-center gap-3 text-white/75 hover:text-white"
-          href="https://github.com/RJohnPaul/SiliconStudio/releases/download/v1.141.1/Gamify-Studio-1.141.1-arm64.dmg"
-        >
-          <Image src="/images/silicon/gamify-icon.png" alt="" width={32} height={32} />
-          Download Gamify Studio for Apple Silicon ↗
+        <a className="text-accent block text-center" href="/learn">
+          Explore Silicon Learn →
         </a>
       </div>
       <div className="main-container grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
@@ -175,7 +175,7 @@ export function Get() {
               >
                 Ollama
               </a>{' '}
-              and click Install Flip&apos;s Model to load the bundled Tapeout weights.
+              and open Choose Flip’s Model. Mac users can install Bolt or download Core.
             </p>
           </RevealAnimation>
         </div>

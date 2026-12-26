@@ -1,3 +1,5 @@
+> Archived standalone edition. Current lessons ship with [Silicon Studio](../silicon-studio/extensions/silicon-studio/lessons) as Silicon Learn.
+
 # Gamify Studio
 
 Gamify Studio is a separate app built from a copy of Silicon Studio. It keeps the whole chip-design flow (cockpit,

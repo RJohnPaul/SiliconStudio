@@ -30,6 +30,13 @@ const checks = [
     answer: 2,
     why: 'Skew measures the arrival-time difference. Here 165 ps − 120 ps = 45 ps.',
   },
+  {
+    question:
+      'Eight independent lanes terminate once on each die. How many signal contacts are needed across both dies?',
+    options: ['8', '16', '32'],
+    answer: 1,
+    why: 'Each lane needs two endpoints, one on each die. This count excludes power and return paths.',
+  },
 ];
 
 export function Checkpoint({ view }: { view: number }) {
@@ -60,6 +67,7 @@ export function Checkpoint({ view }: { view: number }) {
                   'Focus on what changes physically.',
                   'Look for a copper post between the layers.',
                   'Subtract the earlier arrival from the later one.',
+                  'Count both ends of each trace.',
                 ][view]
               }
             </p>

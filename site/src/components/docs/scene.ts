@@ -120,6 +120,30 @@ function geometry(view: number, changed: boolean) {
       [1.72, 0.42 + gap * 2, -0.97],
       [2.84, 0.28 + gap * 1.5, 0.97]
     );
+  } else if (view === 3) {
+    base(9, 6);
+    const lift = changed ? 1.65 : 0;
+    box(2, '#335b88', 0, 0.16, 0, 8.1, 0.28, 4.9);
+    for (let i = 0; i < 8; i++) {
+      const z = (i - 3.5) * 0.41;
+      box(3, gold, 0, 0.34, z, 2.7, 0.08, 0.11);
+      for (const x of [-1.25, 1.25]) box(3, '#ffcf8f', x, 0.45, z, 0.23, 0.2, 0.23);
+    }
+    box(0, mint, -2.25, 0.84 + lift, 0, 2.9, 0.58, 3.8);
+    for (let i = 0; i < 6; i++)
+      box(
+        0,
+        '#238874',
+        -2.25 + ((i % 2) - 0.5) * 1.3,
+        1.15 + lift,
+        (Math.floor(i / 2) - 1) * 1.18,
+        1.18,
+        0.06,
+        1.06
+      );
+    for (let i = 0; i < 4; i++)
+      box(1, i === 3 ? violet : '#7164bd', 2.25, 0.68 + lift + i * 0.32, 0, 2.9, 0.26, 3.8);
+    anchors.push([-2.25, 1.2 + lift, 0], [2.25, 1.8 + lift, 0], [0, 0.34, 2.15], [0, 0.45, -0.62]);
   } else {
     base(9, 6.6);
     const wire = (x: number, z: number, w: number, d: number, color = sky) =>
@@ -198,7 +222,7 @@ export function createScene(
     animation = 0;
   function pose(t: number) {
     amount = t;
-    root.position.y = view === 1 ? -1.45 + t * 0.95 : -0.15;
+    root.position.y = view === 1 ? -1.45 + t * 0.95 : view === 3 ? -0.55 - t * 0.65 : -0.15;
     positions.forEach((v, i) =>
       v.set(...normal.anchors[i]).lerp(temp.set(...alternate.anchors[i]), t)
     );
@@ -262,7 +286,7 @@ export function createScene(
     camera.position.set(0, Math.sin(angle.pitch) * 20, Math.cos(angle.pitch) * 20);
     camera.lookAt(0, 0, 0);
     root.rotation.y = angle.yaw;
-    const bounds = view === 1 ? [8, 4.8, 5.6] : [9, 2.2, 7];
+    const bounds = view === 3 ? [9, 4.5, 6] : view === 1 ? [8, 4.8, 5.6] : [9, 2.2, 7];
     const extent =
       Math.abs(Math.sin(angle.yaw)) * bounds[0] + Math.abs(Math.cos(angle.yaw)) * bounds[2];
     const half = Math.max(

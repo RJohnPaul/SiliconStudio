@@ -205,7 +205,7 @@ const coreGuides: Guide[] = [
     topics: [
       {
         title: 'Connect Ollama',
-        body: 'Start Ollama on your computer and run Install Flip’s Model for Tapeout. Alternatively pull a compatible model in Terminal and choose it in Flip. Keep the endpoint on localhost for on-device inference.',
+        body: 'Start Ollama and open Choose Flip’s Model. On Mac 1.141.7, install Tapeout Bolt from the app or download Tapeout Core (2.5 GB). Select either model by name to switch. Automatic prefers Bolt. Keep the endpoint on localhost for on-device inference.',
         code: 'ollama pull qwen3:4b-instruct',
       },
       {
@@ -214,7 +214,7 @@ const coreGuides: Guide[] = [
       },
       {
         title: 'Use slash commands',
-        body: 'Use /explain for selected RTL, /tb for a testbench and /assert for properties. /lint and /synth start runs. /timing and /signoff read results. Use ⌘I to propose an edit and inspect the diff. Simulate generated testbenches and check that a deliberate bug makes them fail.',
+        body: 'Use /explain for selected RTL, /tb for a testbench and /assert for properties. /lint and /synth start runs. /status lists saved runs and /slack shows timing facts without generation. /timing and /signoff explain results. Use ⌘I to propose an edit and inspect the diff. Simulate generated testbenches and check that a deliberate bug makes them fail.',
       },
     ],
   },

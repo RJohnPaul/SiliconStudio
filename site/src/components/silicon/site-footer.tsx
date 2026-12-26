@@ -25,7 +25,7 @@ const columns = [
     links: [
       { href: '/docs', label: 'Docs & counter lab' },
       { href: '#flip', label: 'Meet Flip' },
-      { href: '#gamify', label: 'Gamify Studio' },
+      { href: '/learn', label: 'Silicon Learn' },
       { href: '#get', label: 'Download' },
     ],
   },

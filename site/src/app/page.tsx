@@ -11,7 +11,6 @@ import { Pricing } from '../components/silicon/pricing';
 import { Faq } from '../components/silicon/faq';
 import { Flip } from '../components/silicon/flip';
 import { Flow } from '../components/silicon/flow';
-import { Gamify } from '../components/silicon/gamify';
 import { Get } from '../components/silicon/get';
 import { Journal, Library } from '../components/silicon/journal';
 import { Hero } from '../components/silicon/hero';
@@ -36,8 +35,7 @@ const Landing = () => (
           Inside the <span className="font-instrument-serif text-white/60 italic">silicon.</span>
         </h2>
         <p className="max-w-sm text-lg leading-relaxed text-white/65">
-          Lift the logic blocks, follow a signal between metal layers or see how a detour changes
-          the clock tree.
+          Lift the dies in a chiplet package, trace a signal between metal layers or explore a clock detour.
         </p>
         <div className="flex flex-wrap gap-6 text-sm font-semibold">
           <Link className="text-accent" href="/docs">
@@ -59,7 +57,6 @@ const Landing = () => (
     <Example />
     <EvalBar />
     <Flip />
-    <Gamify />
     <Screens />
     <Tools />
     <Library />

@@ -1,0 +1,23 @@
+{
+	"id": "",
+	"name": "02-half_adder",
+	"top": "half_adder",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/half_adder_tb.v"
+		],
+		"top": "half_adder_tb",
+		"timeoutSeconds": 30,
+		"expectedOutput": "tb/half_adder_tb.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true
+	}
+}

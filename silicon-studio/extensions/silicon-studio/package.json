@@ -258,7 +258,7 @@
         "siliconStudio.ai.model": {
           "type": "string",
           "default": "",
-          "description": "Ollama model Flip uses. Empty = pick automatically (tapeout, Flip's own model, when installed; then qwen3:4b-instruct; otherwise another installed chat model)."
+          "description": "Ollama model Flip uses. Empty = pick automatically (Tapeout Bolt, then Tapeout Core, legacy Tapeout; otherwise another installed chat model)."
         },
         "siliconStudio.ai.temperature": {
           "type": "number",
@@ -287,6 +287,8 @@
       }
     },
     "commands": [
+      { "command": "siliconStudio.lesson", "title": "Open Task", "category": "Silicon Learn", "icon": "$(book)" },
+      { "command": "siliconStudio.solution", "title": "View Solution", "category": "Silicon Learn" },
       {
         "command": "siliconStudio.signalMap",
         "title": "Browse Signals and Ports…",
@@ -635,6 +637,11 @@
         {
           "id": "siliconStudio.runs",
           "name": "Run History"
+        },
+        {
+          "id": "siliconStudio.learn",
+          "name": "Silicon Learn",
+          "collapsed": true
         }
       ],
       "siliconStudioFlip": [
@@ -666,6 +673,8 @@
     ],
     "menus": {
       "view/title": [
+        { "command": "siliconStudio.lesson", "when": "view == siliconStudio.learn", "group": "navigation@1" },
+        { "command": "siliconStudio.solution", "when": "view == siliconStudio.learn" },
         {
           "command": "siliconStudio.openCockpit",
           "when": "view == siliconStudio.flow && siliconStudio.hasProject",

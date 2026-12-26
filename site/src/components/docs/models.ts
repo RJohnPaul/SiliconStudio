@@ -89,4 +89,34 @@ export const models = [
       },
     ],
   },
+  {
+    slug: 'chiplets',
+    title: 'Inside a chiplet package',
+    name: 'Chiplets',
+    action: 'Lift dies',
+    intro:
+      'Trace eight connections from a logic die to stacked memory across a shared interposer. Vertical spacing and lane count are illustrative.',
+    parts: [
+      {
+        name: 'Logic die',
+        color: '#47e3bc',
+        body: 'The compute die contains separate functional blocks. The row of contacts at its edge carries signals off the die.',
+      },
+      {
+        name: 'Memory',
+        color: '#a99aff',
+        body: 'Four slices represent a memory stack. Vertical connections inside the stack are omitted so you can inspect its interface to the carrier.',
+      },
+      {
+        name: 'Interposer',
+        color: '#6cbaff',
+        body: 'The blue carrier provides a routing surface for both components. The dark board underneath represents the package substrate.',
+      },
+      {
+        name: 'Links',
+        color: '#ffb873',
+        body: 'Follow one of the eight gold traces between two contacts. Lifting the dies reveals the endpoints. Real designs also need returns, power, clocks and control signals.',
+      },
+    ],
+  },
 ];

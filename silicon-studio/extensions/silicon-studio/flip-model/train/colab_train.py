@@ -43,6 +43,7 @@ p.add_argument('--accum', type=int, default=8)
 p.add_argument('--max-steps', type=int, default=0, help='stop after this many rows (smoke test)')
 p.add_argument('--merge', action='store_true')
 p.add_argument('--save-every', type=int, default=50, help='checkpoint (adapter + optimizer) every N updates')
+p.add_argument('--core', action='store_true', help='Tune only the last six layers of the Core base')
 p.add_argument('--resume', action='store_true', help='continue from <out>/ckpt')
 p.add_argument('--mps-bf16', action='store_true', help='bf16 autocast on Apple GPUs (weights and LoRA stay fp32)')
 p.add_argument('--seed', type=int, default=7)
@@ -89,11 +90,13 @@ train, valid = load('train'), load('valid')
 
 model = AutoModelForCausalLM.from_pretrained(args.model, dtype=dtype, **kw).to(device)
 model.config.use_cache = False
-model.gradient_checkpointing_enable()
-model.enable_input_require_grads()
+if not args.core:
+    model.gradient_checkpointing_enable()
+    model.enable_input_require_grads()
 model = get_peft_model(model, LoraConfig(
-    r=16, lora_alpha=160, lora_dropout=0.05, bias='none', task_type='CAUSAL_LM',
-    target_modules=['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj'],
+    r=8 if args.core else 16, lora_alpha=16 if args.core else 160,
+    layers_to_transform=list(range(30,36)) if args.core else None, lora_dropout=0.05, bias='none', task_type='CAUSAL_LM',
+    target_modules=['q_proj','v_proj','o_proj','down_proj'] if args.core else ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj'],
 ))
 model.print_trainable_parameters()
 

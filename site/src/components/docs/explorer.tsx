@@ -127,7 +127,9 @@ function View({ view }: { view: number }) {
               }}
             >
               <CubeIcon />
-              {changed ? ['Lower blocks', 'Expand stack', 'Remove detour'][view] : model.action}
+              {changed
+                ? ['Lower blocks', 'Expand stack', 'Remove detour', 'Seat dies'][view]
+                : model.action}
             </button>
           </>
         )}
@@ -155,6 +157,7 @@ function View({ view }: { view: number }) {
             'The logic and memory are lifted for inspection. In the floorplan they share the same plane. Look for narrow channels between the blocks.',
             'The metal tracks sit closer together now. Only the copper vias connect neighboring layers.',
             'The orange detour adds wire to the right branch. With equal loads, extra resistance and capacitance can delay its clock edge.',
+            'Inspect the exposed pads. Each gold lane ends under both dies. The gap is an exploded view.',
           ][view]
         ) : (
           <>

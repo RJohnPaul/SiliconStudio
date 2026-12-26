@@ -8,7 +8,7 @@ const faqs = [
   },
   {
     q: 'Which model does Flip use today?',
-    a: 'Any chat model you have in Ollama; it picks the first one installed until you choose with Choose Flip’s Model. The app ships Tapeout: Flip tries it first, and Install Flip’s Model sets it up in one click.',
+    a: 'Open Choose Flip’s Model to switch between installed Ollama models. Mac 1.141.7 includes Tapeout Bolt (1.7B) and offers Tapeout Core (4B) as a 2.5 GB download. Automatic prefers Bolt.',
   },
   {
     q: 'Why a 1.7B model and not a big one?',
@@ -28,7 +28,7 @@ const faqs = [
   },
   {
     q: 'Which licences apply?',
-    a: 'Silicon Studio is built on VS Code (MIT) and drives open-source EDA tools. Tapeout, Flip’s own model, is built on the Qwen3-1.7B architecture and ships under Apache-2.0, like its base.',
+    a: 'Silicon Studio is built on VS Code (MIT) and drives open-source EDA tools. Tapeout Bolt and Core use Qwen3 bases and ship under Apache-2.0.',
   },
 ];
 

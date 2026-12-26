@@ -24,12 +24,39 @@ export function Model() {
     >
       <div className="main-container space-y-10 md:space-y-14">
         <SectionHeading
-          badge="Tapeout · 1.7B"
-          title="A model that knows the flow,"
-          accent="small enough to run locally."
-          text="Tapeout is Flip’s own model, built on the Qwen3-1.7B architecture and tuned for chip design: it answers from Silicon Studio’s reports, writes RTL from a spec and instantiation templates, and runs offline through Ollama on Mac and Windows."
+          badge="Flip · Apple Silicon"
+          title="Two ways to run"
+          accent="Tapeout locally."
+          text="In Silicon Studio 1.141.7, open Choose Flip’s Model. Pick Bolt for quick answers or Core for broader design questions. Both run locally with Ollama."
         />
-
+        <div className="grid gap-6 md:grid-cols-2">
+          {[
+            [
+              'Tapeout Bolt',
+              '1.7B · Included',
+              '129 tokens/s',
+              'Quick RTL questions and saved report summaries. Uses the original Tapeout 2.0 weights.',
+            ],
+            [
+              'Tapeout Core',
+              '4B · 2.5 GB download',
+              '42 tokens/s',
+              'A new fine-tune for design and verification questions. Check generated code and timing claims against your tools.',
+            ],
+          ].map(([title, size, speed, text]) => (
+            <article key={title} className="border-t border-white/25 py-6">
+              <p className="font-ibm-plex-mono text-accent text-sm">{size}</p>
+              <h3 className="mt-4 text-3xl">{title}</h3>
+              <p className="my-4 max-w-md leading-7 text-white/70">{text}</p>
+              <p>
+                {speed} <span className="text-white/50">· M2 Max decode test</span>
+              </p>
+            </article>
+          ))}
+        </div>
+        <a className="text-accent block" href="/docs/research/bolt-core">
+          Read the system card and compare answers →
+        </a>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-12 lg:gap-8">
           <RevealAnimation delay={0.1}>
             <article className="bg-background-4 relative flex flex-col justify-between gap-10 overflow-hidden rounded-xl border border-white/8 p-6 md:col-span-12 md:p-10 lg:col-span-6 lg:row-span-2">
@@ -41,7 +68,7 @@ export function Model() {
                   Trained, 86 % on held-out tests
                 </span>
                 <h3 className="font-instrument-serif text-is-heading-4 max-w-[60%] text-white/92 sm:max-w-[22rem]">
-                  Tapeout, fine-tuned for chip design
+                  Inside Tapeout Bolt
                 </h3>
                 <p className="text-tagline-1 max-w-[30rem] text-white/60">
                   A LoRA fine-tune on every layer of an Apache-2.0 base, quantized to run beside the

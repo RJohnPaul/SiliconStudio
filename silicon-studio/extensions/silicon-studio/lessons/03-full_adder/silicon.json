@@ -1,0 +1,23 @@
+{
+	"id": "",
+	"name": "03-full_adder",
+	"top": "full_adder",
+	"sources": [
+		"rtl"
+	],
+	"testbench": {
+		"sources": [
+			"tb/full_adder_tb.v"
+		],
+		"top": "full_adder_tb",
+		"timeoutSeconds": 30,
+		"expectedOutput": "tb/full_adder_tb.expected"
+	},
+	"lint": {
+		"engine": "auto"
+	},
+	"synthesis": {
+		"flatten": true,
+		"abc": true
+	}
+}

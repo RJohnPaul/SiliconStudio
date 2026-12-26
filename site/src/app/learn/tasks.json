@@ -1,0 +1,122 @@
+[
+  {
+    "id": "01-gates",
+    "title": "Hello, Gates",
+    "chapter": 1,
+    "chapterTitle": "Combinational Logic",
+    "objective": "Make all four outputs correct for every input combination.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/gates.v",
+    "brief": "Every digital chip is built from a handful of logic gates. Use assign with the bitwise operators & (AND), | (OR), ^ (XOR) and ~ (NOT)."
+  },
+  {
+    "id": "02-half_adder",
+    "title": "Half Adder",
+    "chapter": 1,
+    "chapterTitle": "Combinational Logic",
+    "objective": "Add two bits: produce their sum and the carry.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/half_adder.v",
+    "brief": "Adding two single bits gives a 2-bit result. The low bit is the sum, the high bit the carry. Look at the truth table: which gate matches each column?"
+  },
+  {
+    "id": "03-full_adder",
+    "title": "Full Adder",
+    "chapter": 1,
+    "chapterTitle": "Combinational Logic",
+    "objective": "Add three bits (a, b and a carry in) and produce sum and carry out.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/full_adder.v",
+    "brief": "A full adder is the building block of every multi-bit adder: it adds a, b and the carry coming from the bit below."
+  },
+  {
+    "id": "04-mux4",
+    "title": "4:1 Multiplexer",
+    "chapter": 1,
+    "chapterTitle": "Combinational Logic",
+    "objective": "Route one of four inputs to the output, chosen by a 2-bit select.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/mux4.v",
+    "brief": "A multiplexer is a digital switch. Inside an always @(*) block, a case on sel picks which bit of d reaches y."
+  },
+  {
+    "id": "05-dff",
+    "title": "The D Flip-Flop",
+    "chapter": 2,
+    "chapterTitle": "Sequential Logic",
+    "objective": "Store d on every rising clock edge, and clear to 0 while rst is high.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/dff.v",
+    "brief": "Flip-flops give circuits memory. always @(posedge clk or posedge rst) runs on each rising clock edge (or when reset rises). Use non-blocking assignment <= for registers."
+  },
+  {
+    "id": "06-counter",
+    "title": "4-bit Counter",
+    "chapter": 2,
+    "chapterTitle": "Sequential Logic",
+    "objective": "Count up by one on every clock edge while en is 1; hold otherwise; wrap from 15 to 0.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/counter.v",
+    "brief": "A counter is a register that adds one to itself. 4-bit arithmetic wraps around automatically: 15 + 1 = 0."
+  },
+  {
+    "id": "07-johnson",
+    "title": "Johnson Counter",
+    "chapter": 2,
+    "chapterTitle": "Sequential Logic",
+    "objective": "Build the 4-bit Johnson counter: shift left and feed the inverted last bit back into bit 0.",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/johnson_counter.v",
+    "brief": "A Johnson (twisted-ring) counter is a shift register whose last output, inverted, feeds the first input. Four flip-flops walk through 8 states: 0000 → 0001 → 0011 → 0111 → 1111 → 1110 → 1100 → 1000 → 0000."
+  },
+  {
+    "id": "08-seq_detect",
+    "title": "Sequence Detector FSM",
+    "chapter": 2,
+    "chapterTitle": "Sequential Logic",
+    "objective": "Raise y for one cycle each time the input stream x ends in 1, 0, 1 (overlaps allowed).",
+    "goalText": "Simulation output matches the golden file",
+    "rtl": "rtl/seq_detect.v",
+    "brief": "Finite-state machines are how hardware follows a protocol. Track how much of 101 you have seen: nothing, 1, 10. On a 1 after 10, the output is 1 — and the last 1 can start the next match."
+  },
+  {
+    "id": "09-synth",
+    "title": "Map It to Gates",
+    "chapter": 3,
+    "chapterTitle": "Synthesis & Proof",
+    "objective": "Synthesize the Johnson counter onto the nangate45 standard cells.",
+    "goalText": "Synthesis passes",
+    "rtl": "rtl/johnson_counter.v",
+    "brief": "Synthesis turns RTL into real library cells. Open the Synthesis tab of the cockpit and click Synthesize. Then open the Gate-level Schematic: four DFFR_X1 flip-flops in a row, with the last one's Q̄ feeding the first one's D. Compare the area table with the RTL view."
+  },
+  {
+    "id": "10-equiv",
+    "title": "Prove It",
+    "chapter": 3,
+    "chapterTitle": "Synthesis & Proof",
+    "objective": "Prove that the synthesized netlist behaves exactly like the RTL.",
+    "goalText": "Equivalence is proven",
+    "rtl": "rtl/johnson_counter.v",
+    "brief": "Simulation shows a design works for the inputs you tried; equivalence checking proves it for all inputs. Synthesize, then click Check Equivalence (Synthesis tab)."
+  },
+  {
+    "id": "11-pnr",
+    "title": "From Netlist to Layout",
+    "chapter": 4,
+    "chapterTitle": "Physical Design",
+    "objective": "Place and route the counter all the way to a GDSII layout.",
+    "goalText": "Place & route writes a GDSII",
+    "rtl": "rtl/johnson_counter.v",
+    "brief": "Place & route turns the netlist into geometry: floorplan, power grid, placement, clock tree, routing. On the Implementation tab click Run Place & Route, then look at the layout snapshots and open the Layout viewer."
+  },
+  {
+    "id": "12-signoff",
+    "title": "Clean Silicon",
+    "chapter": 4,
+    "chapterTitle": "Physical Design",
+    "objective": "Run physical verification and get a clean DRC result.",
+    "goalText": "DRC passes",
+    "rtl": "rtl/johnson_counter.v",
+    "brief": "Before tape-out a layout must obey every design rule of the process. Run the flow through place & route, then Run DRC + LVS on the Signoff tab (it needs the KLayout tool: Set Up Tools installs it). Read the timing, power and IR-drop cards while you are there."
+  }
+]

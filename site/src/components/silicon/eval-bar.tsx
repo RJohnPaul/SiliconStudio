@@ -17,9 +17,9 @@ export function EvalBar() {
     <section id="eval" className="bg-background-6 py-16 md:py-24 lg:py-32">
       <div className="main-container space-y-10 md:space-y-14">
         <SectionHeading
-          title="It ships when it beats"
-          accent="a model twice its size."
-          text="Tapeout goes into the app only if it scores at least as well as qwen3:4b-instruct on held-out designs and never contradicts a computed fact. Each answer is graded by a program, not by eye."
+          title="How we check"
+          accent="Flip’s answers."
+          text="The evaluator checks report facts, compiles code and tests properties against deliberately broken designs."
         />
 
         <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/8 bg-white/8 sm:grid-cols-2 lg:grid-cols-3">
@@ -38,8 +38,7 @@ export function EvalBar() {
 
         <RevealAnimation delay={0.2}>
           <p className="text-tagline-3 text-center text-white/45">
-            On 121 held-out cases Tapeout passed 104 (86 %); qwen3:4b-instruct passed 76 (63 %) in the previous run. Median answer: 2.4 s against 4.8 s.
-          </p>
+            Tapeout Bolt passed 104 of 121 checks, including 38 of 38 timing checks and 0 of 8 testbench checks. <a href="/docs/research/tapeout-card" className="text-accent">Read the model card →</a></p>
         </RevealAnimation>
       </div>
     </section>

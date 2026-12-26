@@ -1,0 +1,10 @@
+Time=16000 | Reset=0 | Q=0001
+Time=26000 | Reset=0 | Q=0011
+Time=36000 | Reset=0 | Q=0111
+Time=46000 | Reset=0 | Q=1111
+Time=56000 | Reset=0 | Q=1110
+Time=66000 | Reset=0 | Q=1100
+Time=76000 | Reset=0 | Q=1000
+Time=86000 | Reset=0 | Q=0000
+Time=96000 | Reset=0 | Q=0001
+Time=106000 | Reset=0 | Q=0011

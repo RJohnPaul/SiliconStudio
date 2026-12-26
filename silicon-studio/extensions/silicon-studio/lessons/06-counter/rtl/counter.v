@@ -1,0 +1,14 @@
+module counter (
+    input  wire       clk,
+    input  wire       rst,
+    input  wire       en,
+    output reg  [3:0] q
+);
+
+always @(posedge clk or posedge rst) begin
+    if (rst)
+        q <= 4'd0;
+    // TODO: count when en is 1
+end
+
+endmodule

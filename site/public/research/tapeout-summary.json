@@ -1,0 +1,65 @@
+{
+  "model": "tapeout",
+  "passed": 104,
+  "total": 121,
+  "byKind": {
+    "timing": {
+      "pass": 38,
+      "n": 38
+    },
+    "path": {
+      "pass": 1,
+      "n": 1
+    },
+    "sdc": {
+      "pass": 6,
+      "n": 7
+    },
+    "assert": {
+      "pass": 4,
+      "n": 7
+    },
+    "tb": {
+      "pass": 0,
+      "n": 8
+    },
+    "explain": {
+      "pass": 13,
+      "n": 13
+    },
+    "fix": {
+      "pass": 5,
+      "n": 7
+    },
+    "howto": {
+      "pass": 1,
+      "n": 2
+    },
+    "refusal": {
+      "pass": 7,
+      "n": 7
+    },
+    "edit": {
+      "pass": 6,
+      "n": 7
+    },
+    "inst": {
+      "pass": 6,
+      "n": 6
+    },
+    "synth": {
+      "pass": 6,
+      "n": 6
+    },
+    "write": {
+      "pass": 5,
+      "n": 6
+    },
+    "lint": {
+      "pass": 6,
+      "n": 6
+    }
+  },
+  "medianSeconds": 2.381,
+  "meanTps": 100.69955962768644
+}

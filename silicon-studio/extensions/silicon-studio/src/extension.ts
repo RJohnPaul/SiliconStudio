@@ -15,6 +15,7 @@ import { createDesign, designs } from './designs';
 import { ToolMessage } from './diagnostics';
 import { OPTIONAL_TOOLS, RunContext, RunRecord, RunStore, ToolInfo, ToolName, Tools, USER_TOOLS } from './engine';
 import { Flows, NETLIST_INPUT, orfsSetup, physicalDigest, PNR_CHECKPOINT, PNR_DIR, PNR_STAGES, PnrOptions, PnrStage, UserError } from './flows';
+import { registerLearn } from './learn';
 import { registerHome } from './home';
 import { createProject, parseModules } from './newProject';
 import { listPlatforms, loadPlatform } from './physicalSynth';
@@ -313,10 +314,14 @@ export function activate(context: vscode.ExtensionContext): void {
 			vscode.commands.executeCommand('setContext', 'siliconStudio.jobRunning', true);
 			refresh();
 			const title = `${current.title}${opts.reproduce ? ` (reproducing ${opts.reproduce.id})` : ''}…`;
-			return await vscode.window.withProgress({ location: opts.scratch ? vscode.ProgressLocation.Window : vscode.ProgressLocation.Notification, title, cancellable: !opts.scratch }, (_progress, token) => {
+			const result = await vscode.window.withProgress({ location: opts.scratch ? vscode.ProgressLocation.Window : vscode.ProgressLocation.Notification, title, cancellable: !opts.scratch }, (_progress, token) => {
 				token.onCancellationRequested(() => cts.cancel());
 				return flows.run(s, kind, cts.token, opts);
 			});
+			if (!opts.scratch && !opts.reproduce) {
+				learn.record(s.project.root, result).catch(e => output.appendLine(String(e)));
+			}
+			return result;
 		} catch (e) {
 			if (!opts.scratch) {
 				const actions = e instanceof UserError && store ? ['Open silicon.json'] : [];
@@ -1236,12 +1241,14 @@ export function activate(context: vscode.ExtensionContext): void {
 		onDidChange: changed.event,
 		log: line => output.appendLine(line),
 	};
+	const learn = registerLearn(context, () => store?.project.root);
 	home = registerHome(services);
 	registerAssistant(services);
 	registerVerilogLanguage(services);
 
 	detectTools();
 	loadStore();
+	learn.start();
 }
 
 export function deactivate(): void { }
